@@ -3,12 +3,14 @@ import pool from '@/lib/db';
 import ExcelJS from 'exceljs';
 import path from 'path';
 import fs from 'fs';
+import { buildOrderedDateFilter } from '@/lib/orderedFilter';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   const connection = await pool.getConnection();
   try {
+    const { whereClause, params, startDate, endDate } = buildOrderedDateFilter(req.url);
     const [rows]: any = await connection.execute(`
       SELECT 
         o.shipment,
@@ -23,9 +25,9 @@ export async function GET(req: Request) {
       FROM orders o
       JOIN order_items oi ON o.id = oi.order_id
       JOIN products p ON oi.product_id = p.id
-      WHERE o.status < 2
+      WHERE ${whereClause}
       ORDER BY o.receiver_name ASC
-    `);
+    `, params);
     
     const templatePath = path.join(process.cwd(), 'design', 'company.xlsx');
     const workbook = new ExcelJS.Workbook();
@@ -126,17 +128,27 @@ export async function GET(req: Request) {
 
     const buffer = await workbook.xlsx.writeBuffer();
 
-    // Create a filename with current date (KST)
+    // Create a filename matching selected date range or current date (KST)
     const dt = new Date();
     const formatter = new Intl.DateTimeFormat('ko-KR', {
       timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
     });
-    const dateStr = formatter.format(dt).replace(/[^0-9]/g, '');
+    const todayStr = formatter.format(dt).replace(/[^0-9]/g, '');
+    let fileDatePart = todayStr;
+    if (startDate && endDate) {
+      const s = startDate.replace(/-/g, '');
+      const e = endDate.replace(/-/g, '');
+      fileDatePart = s === e ? s : `${s}_${e}`;
+    } else if (startDate) {
+      fileDatePart = `${startDate.replace(/-/g, '')}_`;
+    } else if (endDate) {
+      fileDatePart = `_${endDate.replace(/-/g, '')}`;
+    }
 
     return new NextResponse(buffer, {
       status: 200,
       headers: {
-        'Content-Disposition': `attachment; filename="company_orders_${dateStr}.xlsx"`,
+        'Content-Disposition': `attachment; filename="company_orders_${fileDatePart}.xlsx"`,
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       }
     });

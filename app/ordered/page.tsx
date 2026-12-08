@@ -5,10 +5,23 @@ import Link from "next/link";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
+const getTodayKST = () => {
+  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  return kst.toISOString().slice(0, 10);
+};
+
 export default function OrderedPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const today = getTodayKST();
+    setStartDate(today);
+    setEndDate(today);
+  }, []);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -40,16 +53,55 @@ export default function OrderedPage() {
   };
 
   useEffect(() => {
-    fetch('/api/ordered')
+    if (!startDate || !endDate) return;
+
+    let cancelled = false;
+    setLoading(true);
+    const params = new URLSearchParams({ startDate, endDate });
+    fetch(`/api/ordered?${params.toString()}`, { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
-        if (data.success && data.orders) {
+        if (!cancelled && data.success && data.orders) {
           setOrders(data.orders);
         }
       })
       .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [startDate, endDate]);
+
+  const handleStartDateChange = (val: string) => {
+    setStartDate(val);
+    if (val && endDate && val > endDate) {
+      setEndDate(val);
+    }
+  };
+
+  const handleEndDateChange = (val: string) => {
+    setEndDate(val);
+    if (val && startDate && val < startDate) {
+      setStartDate(val);
+    }
+  };
+
+  const handleResetToday = () => {
+    const today = getTodayKST();
+    setStartDate(today);
+    setEndDate(today);
+  };
+
+  const handleExportExcel = () => {
+    const params = new URLSearchParams();
+    if (startDate) params.set('startDate', startDate);
+    if (endDate) params.set('endDate', endDate);
+    const query = params.toString();
+    window.open(`/api/ordered/export${query ? `?${query}` : ''}`, '_blank');
+  };
 
   const formatDate = (dateString: string) => {
     if (!dateString) return '-';
@@ -70,7 +122,38 @@ export default function OrderedPage() {
     <div className="bg-background text-on-background antialiased min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 w-full pt-12 pb-24 px-4 max-w-5xl mx-auto">
-        <h1 className="text-[28px] font-bold text-on-surface text-center mb-10">주문 정보</h1>
+        <h1 className="text-[28px] font-bold text-on-surface text-center mb-8">주문 정보</h1>
+
+        <div className="mb-6 flex flex-wrap items-center justify-center gap-3 bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 shadow-sm">
+          <div className="flex items-center gap-2">
+            <label htmlFor="startDate" className="text-sm font-bold text-on-surface whitespace-nowrap">시작날짜</label>
+            <input
+              id="startDate"
+              type="date"
+              value={startDate}
+              onChange={(e) => handleStartDateChange(e.target.value)}
+              className="px-3 py-1.5 text-sm border border-outline-variant rounded-md bg-background text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+          <span className="text-base font-bold text-on-surface-variant">~</span>
+          <div className="flex items-center gap-2">
+            <label htmlFor="endDate" className="text-sm font-bold text-on-surface whitespace-nowrap">종료날짜</label>
+            <input
+              id="endDate"
+              type="date"
+              value={endDate}
+              onChange={(e) => handleEndDateChange(e.target.value)}
+              className="px-3 py-1.5 text-sm border border-outline-variant rounded-md bg-background text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleResetToday}
+            className="px-3 py-1.5 text-sm font-bold border border-outline-variant rounded-md bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors"
+          >
+            오늘
+          </button>
+        </div>
         
         {loading ? (
           <div className="text-center py-24">로딩중...</div>
@@ -91,7 +174,7 @@ export default function OrderedPage() {
                 {orders.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-12 text-center text-on-surface-variant">
-                      결제 완료된 주문이 없습니다.
+                      선택한 기간에 결제 완료된 주문이 없습니다.
                     </td>
                   </tr>
                 ) : (
@@ -109,17 +192,21 @@ export default function OrderedPage() {
               </tbody>
             </table>
             
-            {orders.length > 0 && (
-              <div className="p-6 flex flex-col sm:flex-row justify-between items-end sm:items-center gap-4 text-lg font-bold text-on-surface">
-                <div className="flex gap-2 order-2 sm:order-1">
-                  <button onClick={() => window.open('/api/ordered/export', '_blank')} className="px-6 py-2 bg-primary text-on-primary text-base font-bold rounded-md hover:bg-primary-fixed-dim transition-colors shadow-sm">저장 (엑셀 다운로드)</button>
-                  <button onClick={() => fileInputRef.current?.click()} className="px-6 py-2 bg-[#423C32] text-white text-base font-bold rounded-md hover:bg-[#2e2a22] transition-colors shadow-sm">송장번호 업로드</button>
-                  <input type="file" accept=".xlsx, .xls" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
-                </div>
-                <span className="order-1 sm:order-2">
-                총 합계금액은 {totalPriceSum.toLocaleString()}원입니다.</span>
+            <div className="p-6 flex flex-col sm:flex-row justify-between items-end sm:items-center gap-4 text-lg font-bold text-on-surface">
+              <div className="flex gap-2 order-2 sm:order-1">
+                <button
+                  onClick={handleExportExcel}
+                  disabled={orders.length === 0}
+                  className="px-6 py-2 bg-primary text-on-primary text-base font-bold rounded-md hover:bg-primary-fixed-dim transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  저장 (엑셀 다운로드)
+                </button>
+                <button onClick={() => fileInputRef.current?.click()} className="px-6 py-2 bg-[#423C32] text-white text-base font-bold rounded-md hover:bg-[#2e2a22] transition-colors shadow-sm">송장번호 업로드</button>
+                <input type="file" accept=".xlsx, .xls" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
               </div>
-            )}
+              <span className="order-1 sm:order-2">
+              총 합계금액은 {totalPriceSum.toLocaleString()}원입니다.</span>
+            </div>
           </div>
         )}
       </main>

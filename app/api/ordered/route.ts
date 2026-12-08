@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import pool, { RowDataPacket } from '@/lib/db';
+import { buildOrderedDateFilter } from '@/lib/orderedFilter';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
+    const { whereClause, params } = buildOrderedDateFilter(request.url);
     const [rows] = await pool.query<RowDataPacket[]>(`
       SELECT 
         o.id as order_id, 
@@ -18,9 +20,9 @@ export async function GET(request: Request) {
       JOIN order_items oi ON o.id = oi.order_id
       JOIN prices pr ON oi.price_id = pr.id
       JOIN products p ON oi.product_id = p.id
-      WHERE o.status < 2
+      WHERE ${whereClause}
       ORDER BY o.receiver_name ASC
-    `);
+    `, params);
     
     return NextResponse.json({ success: true, orders: rows });
   } catch (error: any) {
