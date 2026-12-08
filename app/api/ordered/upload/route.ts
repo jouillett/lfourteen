@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
 import pool from '@/lib/db';
+import { extractExcelCellText, parseShipmentCell } from '@/lib/shipmentParser';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,21 +18,19 @@ export async function POST(req: Request) {
     await workbook.xlsx.load(buffer as any);
     
     const worksheet = workbook.worksheets[0];
-    const updates: { order_id: number, tracking: string }[] = [];
+    const updates: { order_id: number; shipment: string }[] = [];
 
     worksheet.eachRow((row, rowNumber) => {
       if (rowNumber === 1) return;
 
       const values = row.values as any[];
-      const tracking = values[1]; // 운송장번호
-      const orderId = values[11]; // 주문번호
+      const shipment = parseShipmentCell(values[1]); // 운송장번호
+      const orderIdText = extractExcelCellText(values[11]); // 주문번호
 
-      if (tracking && orderId) {
-        let trackingStr = String(tracking).trim();
-        let orderIdNum = Number(orderId);
-        
-        if (trackingStr && !isNaN(orderIdNum)) {
-          updates.push({ order_id: orderIdNum, tracking: trackingStr });
+      if (shipment && orderIdText) {
+        const orderIdNum = Number(orderIdText);
+        if (!isNaN(orderIdNum) && orderIdNum > 0) {
+          updates.push({ order_id: orderIdNum, shipment });
         }
       }
     });
@@ -59,8 +58,6 @@ export async function POST(req: Request) {
     }
 
     for (const update of validUpdates) {
-      const shipmentStr = `롯데택배|${update.tracking}`;
-      
       const res = await fetch(`${baseUrl}/api/anorder`, {
         method: 'PATCH',
         headers: {
@@ -68,7 +65,7 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           id: update.order_id,
-          shipment: shipmentStr,
+          shipment: update.shipment,
           status: 1
         })
       });

@@ -5,8 +5,8 @@ import Link from "next/link";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
-const getTodayKST = () => {
-  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+const getDateKST = (offsetDays = 0) => {
+  const kst = new Date(Date.now() + (9 * 60 * 60 + offsetDays * 24 * 60 * 60) * 1000);
   return kst.toISOString().slice(0, 10);
 };
 
@@ -18,9 +18,8 @@ export default function OrderedPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const today = getTodayKST();
-    setStartDate(today);
-    setEndDate(today);
+    setStartDate(getDateKST(-1));
+    setEndDate(getDateKST(0));
   }, []);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -89,8 +88,13 @@ export default function OrderedPage() {
     }
   };
 
+  const handleResetYesterdayToToday = () => {
+    setStartDate(getDateKST(-1));
+    setEndDate(getDateKST(0));
+  };
+
   const handleResetToday = () => {
-    const today = getTodayKST();
+    const today = getDateKST(0);
     setStartDate(today);
     setEndDate(today);
   };
@@ -146,13 +150,22 @@ export default function OrderedPage() {
               className="px-3 py-1.5 text-sm border border-outline-variant rounded-md bg-background text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
-          <button
-            type="button"
-            onClick={handleResetToday}
-            className="px-3 py-1.5 text-sm font-bold border border-outline-variant rounded-md bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors"
-          >
-            오늘
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleResetYesterdayToToday}
+              className="px-3 py-1.5 text-sm font-bold border border-outline-variant rounded-md bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors whitespace-nowrap"
+            >
+              어제~오늘
+            </button>
+            <button
+              type="button"
+              onClick={handleResetToday}
+              className="px-3 py-1.5 text-sm font-bold border border-outline-variant rounded-md bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors whitespace-nowrap"
+            >
+              오늘
+            </button>
+          </div>
         </div>
         
         {loading ? (
@@ -160,14 +173,14 @@ export default function OrderedPage() {
         ) : (
           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm overflow-x-auto">
             <table className="min-w-full divide-y divide-outline-variant text-sm text-left">
-              <thead className="bg-surface-container-low text-on-surface font-bold text-center">
+              <thead className="bg-surface-container-low text-on-surface font-bold text-center whitespace-nowrap">
                 <tr>
-                  <th scope="col" className="px-6 py-4">제품</th>
-                  <th scope="col" className="px-6 py-4">갯수</th>
-                  <th scope="col" className="px-6 py-4">가격</th>
-                  <th scope="col" className="px-6 py-4">주문 일시</th>
-                  <th scope="col" className="px-6 py-4">송장번호</th>
-                  <th scope="col" className="px-6 py-4">성명</th>
+                  <th scope="col" className="px-4 sm:px-6 py-4">제품</th>
+                  <th scope="col" className="px-4 sm:px-6 py-4">갯수</th>
+                  <th scope="col" className="px-4 sm:px-6 py-4">가격</th>
+                  <th scope="col" className="px-4 sm:px-6 py-4">주문 일시</th>
+                  <th scope="col" className="px-4 sm:px-6 py-4">송장번호</th>
+                  <th scope="col" className="px-4 sm:px-6 py-4">성명</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant text-center">
@@ -180,12 +193,12 @@ export default function OrderedPage() {
                 ) : (
                   orders.map((order, idx) => (
                     <tr key={idx} className="hover:bg-surface-container-low transition-colors cursor-pointer" onClick={() => window.location.href = `/bycompany?id=${order.order_id}`}>
-                      <td className="px-6 py-4">{order.product_name}</td>
-                      <td className="px-6 py-4">{order.total_qty}</td>
-                      <td className="px-6 py-4">{Number(order.total_price).toLocaleString()}원</td>
-                      <td className="px-6 py-4">{formatDate(order.created_at_str)}</td>
-                      <td className="px-6 py-4">{order.shipment ? order.shipment.replace('|', ' ') : "-"}</td>
-                      <td className="px-6 py-4">{order.customer_name}</td>
+                      <td className="px-4 sm:px-6 py-4">{order.product_name}</td>
+                      <td className="px-4 sm:px-6 py-4">{order.total_qty}</td>
+                      <td className="px-4 sm:px-6 py-4 whitespace-nowrap">{Number(order.total_price).toLocaleString()}원</td>
+                      <td className="px-4 sm:px-6 py-4">{formatDate(order.created_at_str)}</td>
+                      <td className="px-4 sm:px-6 py-4">{order.shipment ? order.shipment.replace('|', ' ') : "-"}</td>
+                      <td className="px-4 sm:px-6 py-4 whitespace-nowrap">{order.customer_name}</td>
                     </tr>
                   ))
                 )}
@@ -193,15 +206,15 @@ export default function OrderedPage() {
             </table>
             
             <div className="p-6 flex flex-col sm:flex-row justify-between items-end sm:items-center gap-4 text-lg font-bold text-on-surface">
-              <div className="flex gap-2 order-2 sm:order-1">
+              <div className="flex flex-wrap gap-2 order-2 sm:order-1">
                 <button
                   onClick={handleExportExcel}
                   disabled={orders.length === 0}
-                  className="px-6 py-2 bg-primary text-on-primary text-base font-bold rounded-md hover:bg-primary-fixed-dim transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 sm:px-6 py-2 bg-primary text-on-primary text-sm sm:text-base font-bold rounded-md hover:bg-primary-fixed-dim transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   저장 (엑셀 다운로드)
                 </button>
-                <button onClick={() => fileInputRef.current?.click()} className="px-6 py-2 bg-[#423C32] text-white text-base font-bold rounded-md hover:bg-[#2e2a22] transition-colors shadow-sm">송장번호 업로드</button>
+                <button onClick={() => fileInputRef.current?.click()} className="px-4 sm:px-6 py-2 bg-[#423C32] text-white text-sm sm:text-base font-bold rounded-md hover:bg-[#2e2a22] transition-colors shadow-sm whitespace-nowrap">송장번호 업로드</button>
                 <input type="file" accept=".xlsx, .xls" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
               </div>
               <span className="order-1 sm:order-2">
