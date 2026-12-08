@@ -117,9 +117,17 @@ export default function ManagePage() {
             <button
               onClick={async () => {
                 try {
-                  const res = await fetch('/api/cron/check-virtual-accounts');
+                  const userId = localStorage.getItem("customerId") || localStorage.getItem("userId");
+                  const res = await fetch('/api/manage/check-virtual-accounts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ customerId: userId }),
+                  });
                   const data = await res.json();
                   alert('Check Virtual Accounts 실행 결과:\n' + JSON.stringify(data, null, 2));
+                  if (data.success && (data.confirmed > 0 || data.expired > 0)) {
+                    window.location.reload();
+                  }
                 } catch (e: any) {
                   alert('실행 실패: ' + e.message);
                 }
