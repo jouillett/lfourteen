@@ -44,7 +44,7 @@ export default function InquiryPopup({ inquiry, onClose }: InquiryPopupProps) {
             <div className="flex items-center space-x-6 text-[14px] text-on-surface-variant">
               <div className="flex items-center space-x-2">
                 <span className="material-symbols-outlined text-[18px]">person</span>
-                <span>{inquiry.customer_name || '조민균'}</span>
+                <span>{inquiry.customer_name || '한영란'}</span>
               </div>
               <div>
                 {inquiry.written_at ? new Date(inquiry.written_at).toISOString().split('T')[0].replace(/-/g, '.') : ''}
@@ -62,7 +62,7 @@ export default function InquiryPopup({ inquiry, onClose }: InquiryPopupProps) {
             <div className="bg-surface rounded-xl border border-outline-variant p-6">
               <div className="flex items-center space-x-2 mb-4">
                 <span className="material-symbols-outlined text-[24px] text-on-surface">support_agent</span>
-                <span className="font-bold text-[16px] text-on-surface">기쁜하루</span>
+                <span className="font-bold text-[16px] text-on-surface">더기쁜하루</span>
               </div>
               <div className="text-[15px] text-on-surface-variant leading-relaxed whitespace-pre-wrap">
                 {inquiry.answer_content}

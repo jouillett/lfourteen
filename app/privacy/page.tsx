@@ -4,7 +4,7 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침 - L14 엘포틴 코디",
-  description: "L14 엘포틴 코디(기쁜하루)의 개인정보처리방침 안내입니다.",
+  description: "L14 엘포틴 코디(더기쁜하루)의 개인정보처리방침 안내입니다.",
 };
 
 export default function PrivacyPage() {
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         <div className="bg-surface-container-lowest p-6 sm:p-10 rounded-2xl border border-surface-variant shadow-sm">
           <h1 className="text-2xl sm:text-3xl font-bold text-on-surface mb-2">개인정보처리방침</h1>
           <p className="text-sm text-on-surface-variant mb-8">
-            기쁜하루(이하 &apos;회사&apos; 또는 &apos;엘포틴 코디&apos;)는 정보주체의 자유와 권리 보호를 위해 「개인정보 보호법」 및 관계 법령이 정한 바를 준수하며, 이용자의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 다음과 같이 개인정보 처리방침을 수립·공개합니다.
+            더기쁜하루(이하 &apos;회사&apos; 또는 &apos;엘포틴 코디&apos;)는 정보주체의 자유와 권리 보호를 위해 「개인정보 보호법」 및 관계 법령이 정한 바를 준수하며, 이용자의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 다음과 같이 개인정보 처리방침을 수립·공개합니다.
           </p>
 
           <div className="space-y-8 text-sm text-on-surface leading-relaxed">
@@ -126,11 +126,11 @@ export default function PrivacyPage() {
               </p>
               <div className="bg-surface-container p-4 rounded-xl border border-outline-variant/30 space-y-1">
                 <p><strong>[개인정보 보호책임자]</strong></p>
-                <p>성명: 조민균 (대표)</p>
-                <p>상호: 기쁜하루</p>
+                <p>성명: 한영란 (대표)</p>
+                <p>상호: 더기쁜하루</p>
                 <p>연락처: 010-2115-2249</p>
                 <p>이메일: grace.hahn@lfourteen.life</p>
-                <p>주소: 경기도 성남시 분당구 궁내로22번길 16 (궁내동, 장미월드빌) 302호</p>
+                <p>주소: 경기도 광명시 철산로 57 1310동 902호</p>
               </div>
             </section>
 

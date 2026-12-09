@@ -21,7 +21,7 @@ export interface SubscriptionSuccessData {
 }
 
 export async function sendSubscriptionSuccessEmail(toEmail: string, data: SubscriptionSuccessData) {
-  const fromEmail = `"기쁜하루" <beluga.in.the.forest@gmail.com>`;
+  const fromEmail = `"더기쁜하루" <beluga.in.the.forest@gmail.com>`;
   
   const formattedAmount = new Intl.NumberFormat('ko-KR').format(data.amount);
   const productNameStr = data.quantity && data.quantity > 1 ? `${data.productName}  ${data.quantity}개` : data.productName || '엘포틴 코디 15ml X 15포';
@@ -32,7 +32,7 @@ export async function sendSubscriptionSuccessEmail(toEmail: string, data: Subscr
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>기쁜하루 정기 결제 완료</title>
+  <title>더기쁜하루 정기 결제 완료</title>
 </head>
 <body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans KR',sans-serif;color:#333333;">
   <div style="max-width:480px;margin:0 auto;background-color:#ffffff;border:1px solid #e5e5e5;">
@@ -43,7 +43,7 @@ export async function sendSubscriptionSuccessEmail(toEmail: string, data: Subscr
       <!-- Logo -->
       <div style="margin-bottom:24px;">
         <a href="https://lfourteen.life" style="text-decoration:none;">
-          <h1 style="margin:0;font-size:36px;font-weight:700;font-style:italic;font-family:Georgia,serif;color:#941F32;">기쁜하루</h1>
+          <h1 style="margin:0;font-size:36px;font-weight:700;font-style:italic;font-family:Georgia,serif;color:#941F32;">더기쁜하루</h1>
         </a>
       </div>
 
@@ -86,7 +86,7 @@ export async function sendSubscriptionSuccessEmail(toEmail: string, data: Subscr
 
       <!-- CTA Button -->
       <div style="text-align:center;">
-        <a href="https://lfourteen.life/mypage/billing" style="display:inline-block;background-color:#941F32;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:16px 32px;border-radius:6px;min-width:260px;text-align:center;">기쁜하루 정기결제 정보 확인하기</a>
+        <a href="https://lfourteen.life/mypage/billing" style="display:inline-block;background-color:#941F32;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:16px 32px;border-radius:6px;min-width:260px;text-align:center;">더기쁜하루 정기결제 정보 확인하기</a>
       </div>
 
     </div>
@@ -108,7 +108,7 @@ export async function sendSubscriptionSuccessEmail(toEmail: string, data: Subscr
             </a>
           </td>
           <td style="vertical-align:middle;">
-            <p style="margin:0 0 4px 0;font-size:11px;color:#888888;line-height:1.6;">대표 조민균 | 사업자등록번호: 691-23-02249</p>
+            <p style="margin:0 0 4px 0;font-size:11px;color:#888888;line-height:1.6;">대표 한영란 | 사업자등록번호: 227-50-01180</p>
             <p style="margin:0 0 4px 0;font-size:11px;color:#888888;line-height:1.6;">문의전화: 010-2115-2249</p>
             <p style="margin:16px 0 0 0;font-size:10px;color:#aaaaaa;">© 2026 L14 Cordy. All rights reserved.</p>
           </td>
@@ -126,7 +126,7 @@ export async function sendSubscriptionSuccessEmail(toEmail: string, data: Subscr
     const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
-      subject: '[기쁜하루] 엘포틴 코디 정기결제가 신청되었습니다.',
+      subject: '[더기쁜하루] 엘포틴 코디 정기결제가 신청되었습니다.',
       html: htmlContent,
     });
     console.log('Subscription success email sent:', info.messageId);
@@ -137,7 +137,7 @@ export async function sendSubscriptionSuccessEmail(toEmail: string, data: Subscr
 }
 
 export async function sendShippingEmail(toEmail: string, data: any) {
-  const fromEmail = `"기쁜하루" <beluga.in.the.forest@gmail.com>`;
+  const fromEmail = `"더기쁜하루" <beluga.in.the.forest@gmail.com>`;
   const templatePath = path.join(process.cwd(), 'design', 'mail2.html');
   let htmlContent = await fs.promises.readFile(templatePath, 'utf8');
 
@@ -168,7 +168,7 @@ export async function sendShippingEmail(toEmail: string, data: any) {
     const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
-      subject: '[기쁜하루] 주문하신 상품의 발송준비가 완료되었습니다.',
+      subject: '[더기쁜하루] 주문하신 상품의 발송준비가 완료되었습니다.',
       html: htmlContent,
     });
     console.log('Shipping email sent:', info.messageId);
@@ -180,7 +180,7 @@ export async function sendShippingEmail(toEmail: string, data: any) {
 }
 
 export async function sendReturnEmail(toEmail: string, data: any) {
-  const fromEmail = `"기쁜하루" <beluga.in.the.forest@gmail.com>`;
+  const fromEmail = `"더기쁜하루" <beluga.in.the.forest@gmail.com>`;
   const templatePath = path.join(process.cwd(), 'design', 'mail3.html');
   let htmlContent = await fs.promises.readFile(templatePath, 'utf8');
 
@@ -198,7 +198,7 @@ export async function sendReturnEmail(toEmail: string, data: any) {
     const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
-      subject: '[기쁜하루] 주문하신 상품의 반품이 완료되었습니다.',
+      subject: '[더기쁜하루] 주문하신 상품의 반품이 완료되었습니다.',
       html: htmlContent,
     });
     console.log('Return email sent:', info.messageId);
@@ -210,7 +210,7 @@ export async function sendReturnEmail(toEmail: string, data: any) {
 }
 
 export async function sendExchangeEmail(toEmail: string, data: any) {
-  const fromEmail = `"기쁜하루" <beluga.in.the.forest@gmail.com>`;
+  const fromEmail = `"더기쁜하루" <beluga.in.the.forest@gmail.com>`;
   const templatePath = path.join(process.cwd(), 'design', 'mail4.html');
   let htmlContent = await fs.promises.readFile(templatePath, 'utf8');
 
@@ -225,7 +225,7 @@ export async function sendExchangeEmail(toEmail: string, data: any) {
     const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
-      subject: '[기쁜하루] 주문하신 상품의 교환이 완료되었습니다.',
+      subject: '[더기쁜하루] 주문하신 상품의 교환이 완료되었습니다.',
       html: htmlContent,
     });
     console.log('Exchange email sent:', info.messageId);
@@ -237,7 +237,7 @@ export async function sendExchangeEmail(toEmail: string, data: any) {
 }
 
 export async function sendSubscriptionCancelEmail(toEmail: string, data: { productName: string, paymentDate: string, amount: number }) {
-  const fromEmail = `"기쁜하루" <beluga.in.the.forest@gmail.com>`;
+  const fromEmail = `"더기쁜하루" <beluga.in.the.forest@gmail.com>`;
   
   const formattedAmount = new Intl.NumberFormat('ko-KR').format(data.amount);
   const productNameStr = data.productName || '엘포틴 코디';
@@ -248,14 +248,14 @@ export async function sendSubscriptionCancelEmail(toEmail: string, data: { produ
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>기쁜하루 정기 결제 취소</title>
+  <title>더기쁜하루 정기 결제 취소</title>
 </head>
 <body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans KR',sans-serif;color:#333333;">
   <div style="max-width:480px;margin:0 auto;background-color:#ffffff;border:1px solid #e5e5e5;">
     <div style="padding:40px 24px 48px 24px;">
       <div style="margin-bottom:24px;">
         <a href="https://lfourteen.life" style="text-decoration:none;">
-          <h1 style="margin:0;font-size:36px;font-weight:700;font-style:italic;font-family:Georgia,serif;color:#941F32;">기쁜하루</h1>
+          <h1 style="margin:0;font-size:36px;font-weight:700;font-style:italic;font-family:Georgia,serif;color:#941F32;">더기쁜하루</h1>
         </a>
       </div>
       <div style="margin-bottom:32px;">
@@ -279,7 +279,7 @@ export async function sendSubscriptionCancelEmail(toEmail: string, data: { produ
         </table>
       </div>
       <div style="text-align:center;">
-        <a href="https://lfourteen.life/mypage/billing" style="display:inline-block;background-color:#941F32;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:16px 32px;border-radius:6px;min-width:260px;text-align:center;">기쁜하루 정기결제 정보 확인하기</a>
+        <a href="https://lfourteen.life/mypage/billing" style="display:inline-block;background-color:#941F32;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:16px 32px;border-radius:6px;min-width:260px;text-align:center;">더기쁜하루 정기결제 정보 확인하기</a>
       </div>
     </div>
   </div>
@@ -291,7 +291,7 @@ export async function sendSubscriptionCancelEmail(toEmail: string, data: { produ
     const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
-      subject: '[기쁜하루] 엘포틴 코디 정기결제가 취소되었습니다.',
+      subject: '[더기쁜하루] 엘포틴 코디 정기결제가 취소되었습니다.',
       html: htmlContent,
     });
     console.log('Subscription cancel email sent:', info.messageId);
@@ -312,7 +312,7 @@ export interface OrderCancelData {
 }
 
 export async function sendOrderCancelEmail(toEmail: string, data: OrderCancelData) {
-  const fromEmail = `"기쁜하루" <beluga.in.the.forest@gmail.com>`;
+  const fromEmail = `"더기쁜하루" <beluga.in.the.forest@gmail.com>`;
   const formattedAmount = new Intl.NumberFormat('ko-KR').format(data.amount);
 
   const htmlContent = `
@@ -321,14 +321,14 @@ export async function sendOrderCancelEmail(toEmail: string, data: OrderCancelDat
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>기쁜하루 결제 취소 완료</title>
+  <title>더기쁜하루 결제 취소 완료</title>
 </head>
 <body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans KR',sans-serif;color:#333333;">
   <div style="max-width:480px;margin:0 auto;background-color:#ffffff;border:1px solid #e5e5e5;">
     <div style="padding:40px 24px 48px 24px;">
       <div style="margin-bottom:24px;">
         <a href="https://lfourteen.life" style="text-decoration:none;">
-          <h1 style="margin:0;font-size:36px;font-weight:700;font-style:italic;font-family:Georgia,serif;color:#941F32;">기쁜하루</h1>
+          <h1 style="margin:0;font-size:36px;font-weight:700;font-style:italic;font-family:Georgia,serif;color:#941F32;">더기쁜하루</h1>
         </a>
       </div>
       <div style="margin-bottom:32px;">
@@ -379,7 +379,7 @@ export async function sendOrderCancelEmail(toEmail: string, data: OrderCancelDat
             </a>
           </td>
           <td style="vertical-align:middle;">
-            <p style="margin:0 0 4px 0;font-size:11px;color:#888888;line-height:1.6;">대표 조민균 | 사업자등록번호: 691-23-02249</p>
+            <p style="margin:0 0 4px 0;font-size:11px;color:#888888;line-height:1.6;">대표 한영란 | 사업자등록번호: 227-50-01180</p>
             <p style="margin:0 0 4px 0;font-size:11px;color:#888888;line-height:1.6;">문의전화: 010-2115-2249</p>
             <p style="margin:16px 0 0 0;font-size:10px;color:#aaaaaa;">© 2026 L14 Cordy. All rights reserved.</p>
           </td>
@@ -395,7 +395,7 @@ export async function sendOrderCancelEmail(toEmail: string, data: OrderCancelDat
     const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
-      subject: '[기쁜하루] 결제가 취소되었습니다.',
+      subject: '[더기쁜하루] 결제가 취소되었습니다.',
       html: htmlContent,
     });
     console.log('Order cancel email sent:', info.messageId);

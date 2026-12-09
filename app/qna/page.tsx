@@ -5,7 +5,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
 export const metadata = {
-  title: "기쁜하루 - Q&A Board"
+  title: "더기쁜하루 - Q&A Board"
 };
 
 export default function QnaPage() {

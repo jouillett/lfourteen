@@ -109,7 +109,7 @@ export async function sendReturnAlimtalk(toPhone: string, data: { name: string, 
   const signature = makeSignature(method, uri, timestamp, accessKey, secretKey);
   const phone = toPhone.replace(/[^0-9]/g, '');
 
-  const content = `[기쁜하루 반품 완료]
+  const content = `[더기쁜하루 반품 완료]
 
 ${data.name} 고객님, 안녕하세요.
 고객님께서 주문하신 상품의 반품이 완료되었습니다.
@@ -329,7 +329,7 @@ export async function sendOrderCancelNotification(toPhone: string, data: { order
   const signature = hmac.digest('base64');
 
   const apiUrl = `https://sens.apigw.ntruss.com${url2}`;
-  const message = `[기쁜하루] 주문이 정상적으로 취소되었습니다.\n\n- 주문번호: ${data.orderNumber}\n- 취소상품: ${data.product}\n- 취소금액: ${data.amount}\n- 취소일자: ${data.date}\n\n이용해 주셔서 감사합니다.`;
+  const message = `[더기쁜하루] 주문이 정상적으로 취소되었습니다.\n\n- 주문번호: ${data.orderNumber}\n- 취소상품: ${data.product}\n- 취소금액: ${data.amount}\n- 취소일자: ${data.date}\n\n이용해 주셔서 감사합니다.`;
 
   try {
     const response = await fetch(apiUrl, {

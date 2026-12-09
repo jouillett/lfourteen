@@ -267,7 +267,7 @@ export default function DesktopQnaList() {
                     <div className="bg-surface rounded-lg p-4 text-on-surface-variant font-body-md mt-4 border border-outline-variant border-opacity-30">
                       <span className="font-semibold text-primary mb-2 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[18px]">support_agent</span>
-                        기쁜하루
+                        더기쁜하루
                       </span>
                       <div className="whitespace-pre-wrap">{highlightText(item.answer_content)}</div>
                     </div>

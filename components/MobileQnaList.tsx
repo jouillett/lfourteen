@@ -250,7 +250,7 @@ export default function MobileQnaList() {
                     <div className="bg-surface rounded-lg p-3 text-on-surface-variant font-label-md border border-outline-variant border-opacity-30">
                       <span className="font-bold text-primary mb-1 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[16px]">support_agent</span>
-                        기쁜하루
+                        더기쁜하루
                       </span>
                       <div className="whitespace-pre-wrap">{highlightText(item.answer_content)}</div>
                     </div>

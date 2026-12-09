@@ -5,7 +5,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
 export const metadata = {
-  title: "기쁜하루 - 고객 리뷰"
+  title: "더기쁜하루 - 고객 리뷰"
 };
 
 export default function ReviewPage() {
