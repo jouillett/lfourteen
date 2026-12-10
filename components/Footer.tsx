@@ -14,7 +14,7 @@ export default function Footer() {
               개인정보처리방침
             </Link>
           </div>
-          <span>문의전화 010-2115-2249 <span className="mx-1 opacity-50">|</span> 주소 경기도 광명시 철산로 57 1310동 902호</span>
+          <span>문의전화 010-2115-2249 <span className="mx-1 opacity-50">|</span> 주소 경기도 광명시 철산로 57 1310동 902호(철산동, 주공아파트)</span>
           <span>은행 3333391123421 카카오뱅크 (예금주: 한영란)</span>
           <span>사업자등록번호 227-50-01180</span>
           <span>통신판매업 신고번호 2026-경기광명-1163</span>

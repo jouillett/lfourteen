@@ -130,7 +130,7 @@ export default function PrivacyPage() {
                 <p>상호: 더기쁜하루</p>
                 <p>연락처: 010-2115-2249</p>
                 <p>이메일: grace.hahn@lfourteen.life</p>
-                <p>주소: 경기도 광명시 철산로 57 1310동 902호</p>
+                <p>주소: 경기도 광명시 철산로 57 1310동 902호(철산동, 주공아파트)</p>
               </div>
             </section>
 
