@@ -10,6 +10,7 @@ import { z } from "zod";
 import { formatCardPaymentMethod } from "@/lib/card";
 import { generateTossCustomerKey } from "@/lib/tossCustomerKey";
 import { isSessionExpired, clearUserSession } from "@/lib/session";
+import { getActiveOrderSource } from "@/lib/orderSource";
 
 interface OrderItem {
   product_name: string;
@@ -379,6 +380,7 @@ export default function MobileOrder() {
       pointUsed: usePoints ? pointAmount : 0,
       deliveryMessage,
       source: new URLSearchParams(window.location.search).get('source'),
+      channelSource: getActiveOrderSource(),
       priceId: new URLSearchParams(window.location.search).get('priceId'),
       reorderId: new URLSearchParams(window.location.search).get('orderId'),
       userId,

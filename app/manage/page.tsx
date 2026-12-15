@@ -11,6 +11,9 @@ export default function ManagePage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [qnas, setQnas] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [channelOrders, setChannelOrders] = useState<any[]>([]);
+  const [selectedMonth, setSelectedMonth] = useState<string>("all");
+  const [settlementPercent, setSettlementPercent] = useState<number>(10);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,6 +50,7 @@ export default function ManagePage() {
           setOrders(data.orders || []);
           setQnas(data.qnas || []);
           setCustomers(data.customers || []);
+          setChannelOrders(data.channelOrders || []);
         }
       } catch (error) {
         console.error(error);
@@ -203,6 +207,7 @@ export default function ManagePage() {
                         <th className="px-6 py-4 font-bold">Order ID</th>
                         <th className="px-6 py-4 font-bold">Customer ID</th>
                         <th className="px-6 py-4 font-bold">Order Name</th>
+                        <th className="px-6 py-4 font-bold">Source</th>
                         <th className="px-6 py-4 font-bold">Status</th>
                         <th className="px-6 py-4 font-bold">Total Price</th>
                         <th className="px-6 py-4 font-bold">written_at</th>
@@ -220,6 +225,7 @@ export default function ManagePage() {
                           </td>
                           <td className="px-6 py-4">{order.customer_id}</td>
                           <td className="px-6 py-4">{order.order_name || '-'}</td>
+                          <td className="px-6 py-4">{order.source || '-'}</td>
                           <td className="px-6 py-4">
                             <span style={getStatusBadgeStyle(order.status)}>{getStatusText(order.status)}</span>
                           </td>
@@ -309,6 +315,156 @@ export default function ManagePage() {
                   </table>
                 </div>
               )}
+            </section>
+
+            <section>
+              {(() => {
+                const months = Array.from(
+                  new Set(
+                    channelOrders
+                      .map((o) => String(o.created_at_str || '').slice(0, 7))
+                      .filter((m) => /^\d{4}-\d{2}$/.test(m))
+                  )
+                ).sort((a, b) => b.localeCompare(a));
+
+                const filteredChannelOrders = selectedMonth === 'all'
+                  ? channelOrders
+                  : channelOrders.filter((o) => String(o.created_at_str || '').startsWith(selectedMonth));
+
+                const summaryMap = new Map<string, {
+                  source: string;
+                  confirmedCount: number;
+                  confirmedAmount: number;
+                  pendingCount: number;
+                  pendingAmount: number;
+                  cancelledCount: number;
+                }>();
+
+                for (const order of filteredChannelOrders) {
+                  const key = String(order.source || '').trim();
+                  if (!key) continue;
+                  const entry = summaryMap.get(key) || {
+                    source: key,
+                    confirmedCount: 0,
+                    confirmedAmount: 0,
+                    pendingCount: 0,
+                    pendingAmount: 0,
+                    cancelledCount: 0,
+                  };
+                  const status = Number(order.status);
+                  const paidAmount = Number(order.total_price || 0);
+                  if (status === 2) {
+                    entry.confirmedCount += 1;
+                    entry.confirmedAmount += paidAmount;
+                  } else if (status === 0 || status === 1 || status === 99) {
+                    entry.pendingCount += 1;
+                    entry.pendingAmount += paidAmount;
+                  } else if (status === 3 || status === 6 || status === 7 || status === 8) {
+                    entry.cancelledCount += 1;
+                  }
+                  summaryMap.set(key, entry);
+                }
+
+                const summaryRows = Array.from(summaryMap.values()).sort(
+                  (a, b) => b.confirmedAmount - a.confirmedAmount || b.pendingAmount - a.pendingAmount
+                );
+
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+                      <div>
+                        <h2 className="text-[22px] font-bold text-on-surface">셀러(채널)별 정산 요약 (Orders Source)</h2>
+                        <p className="text-sm text-on-surface-variant mt-1">
+                          전용 링크(예: https://lfourteen.life/jamjam) 유입 주문의 포인트 차감 후 실결제액(total_price) 기준 정산입니다.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <select
+                          value={selectedMonth}
+                          onChange={(e) => setSelectedMonth(e.target.value)}
+                          className="border border-outline-variant bg-surface-container-lowest rounded-lg px-3 py-2 text-sm text-on-surface"
+                        >
+                          <option value="all">전체 기간</option>
+                          {months.map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={[10, 12, 15].includes(settlementPercent) ? String(settlementPercent) : "custom"}
+                          onChange={(e) => {
+                            if (e.target.value !== "custom") {
+                              setSettlementPercent(Number(e.target.value));
+                            }
+                          }}
+                          className="border border-outline-variant bg-surface-container-lowest rounded-lg px-3 py-2 text-sm text-on-surface"
+                        >
+                          <option value="10">정산율 10% (기본)</option>
+                          <option value="12">정산율 12% (우대)</option>
+                          <option value="15">정산율 15% (최대)</option>
+                          {![10, 12, 15].includes(settlementPercent) && (
+                            <option value="custom">직접 입력 ({settlementPercent}%)</option>
+                          )}
+                        </select>
+                        <div className="flex items-center border border-outline-variant bg-surface-container-lowest rounded-lg px-2.5 py-1.5 text-sm text-on-surface">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            aria-label="정산율 직접 입력"
+                            value={settlementPercent}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              if (!Number.isNaN(val)) {
+                                setSettlementPercent(Math.min(100, Math.max(0, val)));
+                              }
+                            }}
+                            className="w-14 bg-transparent text-right focus:outline-none"
+                          />
+                          <span className="ml-1 text-on-surface-variant">%</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {summaryRows.length === 0 ? (
+                      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant">
+                        유입 채널(source)이 기록된 주문이 없습니다.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto border border-outline-variant rounded-xl">
+                        <table className="w-full text-left text-sm whitespace-nowrap">
+                          <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface">
+                            <tr>
+                              <th className="px-6 py-4 font-bold">Source (채널)</th>
+                              <th className="px-6 py-4 font-bold">확정 주문 (배송완료)</th>
+                              <th className="px-6 py-4 font-bold">확정 실결제액</th>
+                              <th className="px-6 py-4 font-bold">예상 정산금 ({settlementPercent}%)</th>
+                              <th className="px-6 py-4 font-bold">진행중 주문 (결제/배송대기)</th>
+                              <th className="px-6 py-4 font-bold">진행중 실결제액</th>
+                              <th className="px-6 py-4 font-bold">취소/환불</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-outline-variant bg-surface-container-lowest">
+                            {summaryRows.map((row) => (
+                              <tr key={row.source} className="hover:bg-surface-container-low transition-colors">
+                                <td className="px-6 py-4 font-bold text-primary">{row.source}</td>
+                                <td className="px-6 py-4">{row.confirmedCount}건</td>
+                                <td className="px-6 py-4">{row.confirmedAmount.toLocaleString()}원</td>
+                                <td className="px-6 py-4 font-bold text-on-surface">
+                                  {Math.round(row.confirmedAmount * (settlementPercent / 100)).toLocaleString()}원
+                                </td>
+                                <td className="px-6 py-4">{row.pendingCount}건</td>
+                                <td className="px-6 py-4">{row.pendingAmount.toLocaleString()}원</td>
+                                <td className="px-6 py-4 text-on-surface-variant">{row.cancelledCount}건</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </section>
           </>
         )}

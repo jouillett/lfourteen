@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { issueBillingKeyAndSave, executeBillingPayment } from "@/app/actions/billing";
+import { getActiveOrderSource, clearOrderSource } from "@/lib/orderSource";
 
 function SuccessContent() {
   const searchParams = useSearchParams();
@@ -66,13 +67,15 @@ function SuccessContent() {
         billingResult.billingKey,
         billingResult.customerKey,
         billingResult.option,
-        true
+        true,
+        getActiveOrderSource()
       );
       if (buyRes.success === false && buyRes.requireAddress) {
         alert(buyRes.message);
         router.push("/mypage/profile");
         return;
       }
+      clearOrderSource();
       setPhase("done");
       router.push(`/payment/success?orderId=${buyRes.orderId}`);
     } catch (buyErr: any) {

@@ -4,6 +4,7 @@ import pool from "@/lib/db";
 import { sendSubscriptionSuccessEmail } from "@/lib/email";
 import { sendSubscriptionAlimtalk } from "@/lib/alimtalk";
 import { formatCardPaymentMethod } from "@/lib/card";
+import { normalizeOrderSource } from "@/lib/orderSource";
 import { checkSubscriptionEligibility } from "@/lib/subscription";
 
 export async function issueBillingKeyAndSave(
@@ -194,7 +195,7 @@ export async function issueBillingKeyAndSave(
   }
 }
 
-export async function executeBillingPayment(customerId: number, billingKey: string, customerKey: string, priceId: number, isFirstPayment: boolean = false) {
+export async function executeBillingPayment(customerId: number, billingKey: string, customerKey: string, priceId: number, isFirstPayment: boolean = false, channelSource: string | null = null) {
   try {
     // 1. Get product price from DB
     const [priceRows]: any = await pool.query("SELECT price, quantity FROM prices WHERE id = ?", [priceId]);
@@ -349,10 +350,11 @@ export async function executeBillingPayment(customerId: number, billingKey: stri
     }
 
     // 6. Insert into orders and order_items
+    const normalizedSource = normalizeOrderSource(channelSource);
     const [orderResult]: any = await pool.query(
-      `INSERT INTO orders (order_number, order_name, customer_id, total_price, used_point, reward_point, payment_key, payment_method, receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
-      [orderId, orderNameText, customerId, chargedAmount, usedPoint, rewardPoint, paymentKey, paymentMethod, receiverName, receiverMobile, receiverPhone, fullAddress]
+      `INSERT INTO orders (order_number, order_name, customer_id, total_price, used_point, reward_point, payment_key, payment_method, receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
+      [orderId, orderNameText, customerId, chargedAmount, usedPoint, rewardPoint, paymentKey, paymentMethod, receiverName, receiverMobile, receiverPhone, fullAddress, normalizedSource]
     );
 
     const insertedOrderId = orderResult.insertId;

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import pool from '../../../../lib/db';
 import { RowDataPacket } from '@/lib/db';
 import { formatCardPaymentMethod } from '@/lib/card';
+import { normalizeOrderSource } from '@/lib/orderSource';
 
 export async function POST(req: Request) {
   let connection;
@@ -200,11 +201,13 @@ export async function POST(req: Request) {
       }
     }
 
-    console.log('[confirm] Inserting order... paymentMethod:', paymentMethod, 'initialStatus:', initialStatus, 'rewardPoint:', rewardPoint);
+    const channelSource = normalizeOrderSource(orderInfo?.channelSource);
+
+    console.log('[confirm] Inserting order... paymentMethod:', paymentMethod, 'initialStatus:', initialStatus, 'rewardPoint:', rewardPoint, 'source:', channelSource);
     const [orderResult]: any = await connection.execute(
       `INSERT INTO orders (order_number, order_name, customer_id, memo, total_price, used_point, reward_point, payment_key, payment_method, status,
-        receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNum,
         orderName,
@@ -220,7 +223,8 @@ export async function POST(req: Request) {
         (orderInfo?.receiverMobile || '').replace(/-/g, ''),
         (orderInfo?.receiverPhone || '').replace(/-/g, ''),
         orderInfo?.receiverAddress || '',
-        orderInfo?.deliveryMessage || ''
+        orderInfo?.deliveryMessage || '',
+        channelSource
       ]
     );
     const insertedOrderId = orderResult.insertId;

@@ -3,6 +3,20 @@ import pool from '../../../lib/db';
 
 export const dynamic = 'force-dynamic';
 
+function decodeRows(rows: any[]): any[] {
+  return rows.map((item: any) => {
+    const pItem = { ...item };
+    for (const key in pItem) {
+      if (Buffer.isBuffer(pItem[key])) {
+        pItem[key] = pItem[key].toString('utf8');
+      } else if (pItem[key] && pItem[key].type === 'Buffer') {
+        pItem[key] = Buffer.from(pItem[key].data).toString('utf8');
+      }
+    }
+    return pItem;
+  });
+}
+
 export async function GET(req: Request) {
   try {
     const connection = await pool.getConnection();
@@ -20,46 +34,15 @@ export async function GET(req: Request) {
       }
 
       const [accuseRows]: any = await connection.query('SELECT * FROM accuse ORDER BY created_at DESC');
-      const processedAccuse = accuseRows.map((item: any) => {
-        const pItem = { ...item };
-        for (const key in pItem) {
-          if (Buffer.isBuffer(pItem[key])) {
-            pItem[key] = pItem[key].toString('utf8');
-          } else if (pItem[key] && pItem[key].type === 'Buffer') {
-            pItem[key] = Buffer.from(pItem[key].data).toString('utf8');
-          }
-        }
-        return pItem;
-      });
+      const processedAccuse = decodeRows(accuseRows);
 
       const [orderRows]: any = await connection.query('SELECT * FROM orders WHERE status IN (99, 0, 4, 5, 7) ORDER BY created_at DESC');
-      const processedOrders = orderRows.map((item: any) => {
-        const pItem = { ...item };
-        for (const key in pItem) {
-          if (Buffer.isBuffer(pItem[key])) {
-            pItem[key] = pItem[key].toString('utf8');
-          } else if (pItem[key] && pItem[key].type === 'Buffer') {
-            pItem[key] = Buffer.from(pItem[key].data).toString('utf8');
-          }
-        }
-        return pItem;
-      });
+      const processedOrders = decodeRows(orderRows);
 
       const [qnaRows]: any = await connection.query('SELECT *, "qna" as source_table FROM qna WHERE is_answer=0');
       const [myQnaRows]: any = await connection.query('SELECT *, "my_qna" as source_table FROM my_qna WHERE is_answer=0');
       const allQna = [...qnaRows, ...myQnaRows].sort((a, b) => new Date(b.written_at).getTime() - new Date(a.written_at).getTime());
-      
-      const processedQna = allQna.map((item: any) => {
-        const pItem = { ...item };
-        for (const key in pItem) {
-          if (Buffer.isBuffer(pItem[key])) {
-            pItem[key] = pItem[key].toString('utf8');
-          } else if (pItem[key] && pItem[key].type === 'Buffer') {
-            pItem[key] = Buffer.from(pItem[key].data).toString('utf8');
-          }
-        }
-        return pItem;
-      });
+      const processedQna = decodeRows(allQna);
 
       const [customerRows]: any = await connection.query(`
         SELECT c.id, c.name, c.grade, c.mobile, c.created_at,
@@ -70,20 +53,25 @@ export async function GET(req: Request) {
         GROUP BY c.id, c.name, c.grade, c.mobile, c.created_at
         ORDER BY c.created_at DESC
       `);
-      
-      const processedCustomers = customerRows.map((item: any) => {
-        const pItem = { ...item };
-        for (const key in pItem) {
-          if (Buffer.isBuffer(pItem[key])) {
-            pItem[key] = pItem[key].toString('utf8');
-          } else if (pItem[key] && pItem[key].type === 'Buffer') {
-            pItem[key] = Buffer.from(pItem[key].data).toString('utf8');
-          }
-        }
-        return pItem;
-      });
+      const processedCustomers = decodeRows(customerRows);
 
-      return NextResponse.json({ success: true, accuses: processedAccuse, orders: processedOrders, qnas: processedQna, customers: processedCustomers });
+      const [channelOrderRows]: any = await connection.query(`
+        SELECT o.id, o.order_number, o.order_name, o.customer_id, o.total_price, o.used_point, o.status, o.source,
+               DATE_FORMAT(o.created_at, '%Y-%m-%d %H:%i:%s') as created_at_str
+        FROM orders o
+        WHERE o.source IS NOT NULL AND o.source != ''
+        ORDER BY o.created_at DESC
+      `);
+      const processedChannelOrders = decodeRows(channelOrderRows);
+
+      return NextResponse.json({
+        success: true,
+        accuses: processedAccuse,
+        orders: processedOrders,
+        qnas: processedQna,
+        customers: processedCustomers,
+        channelOrders: processedChannelOrders,
+      });
     } finally {
       connection.release();
     }

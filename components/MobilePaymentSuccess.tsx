@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { getActiveOrderSource, clearOrderSource } from "@/lib/orderSource";
 
 export default function MobilePaymentSuccess() {
   const [orderId, setOrderId] = useState<string | null>(null);
@@ -70,10 +71,13 @@ export default function MobilePaymentSuccess() {
       } catch(e) {}
     }
 
-    // Always ensure userId is in orderInfo
+    // Always ensure userId and channelSource are in orderInfo
     if (!pendingOrderObj) pendingOrderObj = {};
     if (!pendingOrderObj.userId) {
       pendingOrderObj.userId = userId;
+    }
+    if (!pendingOrderObj.channelSource) {
+      pendingOrderObj.channelSource = getActiveOrderSource();
     }
 
     if (paymentKey && orderIdRaw && amountParam) {
@@ -110,6 +114,7 @@ export default function MobilePaymentSuccess() {
             if (data.rewardPoint !== undefined && data.rewardPoint !== null) {
               setRewardPoint(Number(data.rewardPoint));
             }
+            clearOrderSource();
           } else {
             console.error("[MobilePaymentSuccess] confirm failed:", data);
             let msg = data.message || JSON.stringify(data);
