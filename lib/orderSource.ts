@@ -34,6 +34,9 @@ const RESERVED_SOURCES = new Set([
   'bandwalk',
   'bycompany',
   'confidential',
+  // Disabled seller links
+  'jamjam',
+  'jamjamkitchen1',
 ]);
 
 const STORAGE_KEY = 'l14_order_source';
