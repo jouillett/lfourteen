@@ -4,6 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
 import ReelsSection from "./ReelsSection";
+import OfficialBenefitBanner from "./OfficialBenefitBanner";
+import OptionBenefitPreview from "./OptionBenefitPreview";
+import { getPromoTierByPriceId } from "@/lib/rewardTiers";
+import { getBandSpecialTierByPriceId, SPECIAL_BAND_PATH } from "@/lib/specialBand";
+import BandPriceCompareBanner from "./BandPriceCompareBanner";
+import BandOptionDiscountPreview from "./BandOptionDiscountPreview";
 
 export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.0, initialQnaCount = 0, topReviews = [], productId = 1 }: { initialReviewCount?: number, averageRating?: number, initialQnaCount?: number, topReviews?: any[], productId?: number }) {
   const productConfigs = {
@@ -55,6 +61,8 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
   const initialValue = Object.keys(prices)[0];
 
   const [totalAmount, setTotalAmount] = useState(prices[initialValue]);
+  const [selectedPriceId, setSelectedPriceId] = useState<string>(initialValue);
+  const [firstPurchaseEligible, setFirstPurchaseEligible] = useState<boolean | null>(null);
   const [reviewCount, setReviewCount] = useState<number>(initialReviewCount);
   const [qnaCount, setQnaCount] = useState<number>(initialQnaCount);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -71,6 +79,7 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
 
   const handlePriceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
+    setSelectedPriceId(val);
     if (prices[val]) setTotalAmount(prices[val]);
   };
 
@@ -114,7 +123,7 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
       sessionStorage.setItem("pendingAction", "cart");
       sessionStorage.setItem("pendingCartPricedId", pricedId.toString());
       alert("로그인이 필요합니다.");
-      const redirectTarget = productId === 7 ? "/올바른걷기" : "/";
+      const redirectTarget = productId === 7 ? SPECIAL_BAND_PATH : "/";
       window.location.href = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
       return;
     }
@@ -204,7 +213,7 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
       sessionStorage.setItem("pendingAction", "buy");
       sessionStorage.setItem("pendingBuyPricedId", pricedId.toString());
       alert("로그인이 필요합니다.");
-      const redirectTarget = productId === 7 ? "/올바른걷기" : "/";
+      const redirectTarget = productId === 7 ? SPECIAL_BAND_PATH : "/";
       window.location.href = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
       return;
     }
@@ -273,10 +282,13 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
         const customerId = localStorage.getItem("customerId");
         if (customerId) {
           try {
-            const res = await fetch(`/api/check-order?customerId=${customerId}`);
+            const res = await fetch(`/api/check-order?customerId=${customerId}&includeEligibility=true`);
             const data = await res.json();
             if (data.success) {
               setHasOrder(data.hasOrder);
+              if (typeof data.firstPurchaseEligible === "boolean") {
+                setFirstPurchaseEligible(data.firstPurchaseEligible);
+              }
             }
           } catch (err) {
             console.error("Error checking order status:", err);
@@ -360,6 +372,11 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
             </div>
             
             <section className="scroll-mt-32" id="description">
+              {productId === 7 ? (
+                <BandPriceCompareBanner />
+              ) : (
+                <OfficialBenefitBanner onSubscribeClick={handleSubscribeClick} />
+              )}
               <div className="flex flex-col items-center">
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%", minHeight: "716px"}} src="https://capofcom.mycafe24.com/l14_coordy/product/5383834b5b3bfe2017b727548b002180.jpg" alt=""/>
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%", minHeight: "626px"}} src="https://capofcom.mycafe24.com/l14_coordy/product/0bbd8661cf5e44d2940ad140fdd2aaa4.jpg" alt=""/>
@@ -492,17 +509,20 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
           </div>
           
           <div className="lg:col-span-4 relative">
-            <div className="sticky-panel flex flex-col gap-md">
-              <div className="bg-surface-container-lowest p-lg rounded-xl border border-outline-variant flex flex-col gap-md shadow-sm">
-                <h1 className="font-headline-md text-headline-md text-on-surface leading-tight mt-xs">
+            <div className="sticky-panel flex flex-col gap-sm hide-scrollbar">
+              <div className="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant flex flex-col gap-3 shadow-sm">
+                <h1 className="font-headline-md text-headline-md text-on-surface leading-tight">
                   엘포틴 코디 15ml X 15포<br/>
-                  <span className="font-body-md text-body-md text-on-surface-variant block mt-xs">[발효동충하초추출물, 엘포틴유산균]</span>
+                  <span className="font-body-md text-body-md text-on-surface-variant block mt-0.5">[발효동충하초추출물, 엘포틴유산균]</span>
                 </h1>
-                <div className="h-px bg-outline-variant w-full my-xs"></div>
-                <div className="flex flex-col gap-base">
-                  <label className="font-label-md text-label-md text-on-surface-variant" htmlFor="pricing-options">옵션</label>
+                <div className="h-px bg-outline-variant w-full"></div>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="font-label-md text-label-md text-on-surface-variant" htmlFor="pricing-options">옵션</label>
+                    <span className="font-label-md text-label-md font-bold text-primary">무료배송</span>
+                  </div>
                   <select 
-                    className="w-full bg-surface-container-low border border-outline-variant rounded-lg p-sm text-on-surface font-body-md text-body-md focus:border-primary focus:ring-2 focus:ring-primary-container transition-all cursor-pointer appearance-none" 
+                    className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-3 py-2 text-on-surface font-body-md text-body-md focus:border-primary focus:ring-2 focus:ring-primary-container transition-all cursor-pointer appearance-none" 
                     id="pricing-options"
                     onChange={handlePriceChange}
                     defaultValue={initialValue}
@@ -512,25 +532,36 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
                     ))}
                   </select>
                 </div>
-                <div className="flex justify-between items-center py-xs">
-                  <span className="font-label-md text-label-md text-on-surface-variant"></span>
-                  <span className="font-label-md text-label-md font-bold text-primary">무료배송</span>
-                </div>
-                <div className="h-px bg-outline-variant w-full my-xs"></div>
-                <div className="flex justify-between items-end mb-sm">
+                {productId === 7 ? (
+                  <BandOptionDiscountPreview selectedPriceId={selectedPriceId} />
+                ) : (
+                  <OptionBenefitPreview
+                    selectedPriceId={selectedPriceId}
+                    firstPurchaseEligible={firstPurchaseEligible}
+                  />
+                )}
+                <div className="h-px bg-outline-variant w-full"></div>
+                <div className="flex justify-between items-end">
                   <span className="font-body-md text-body-md text-on-surface-variant">총 금액</span>
-                  <span className="font-headline-md text-headline-md font-bold text-on-surface" id="total-amount">{totalAmount}</span>
+                  <div className="flex items-baseline gap-2">
+                    {productId === 7 && (
+                      <span className="text-sm text-[#8A857C] line-through">
+                        {getBandSpecialTierByPriceId(selectedPriceId).regularPrice.toLocaleString()}원
+                      </span>
+                    )}
+                    <span className="font-headline-md text-headline-md font-bold text-on-surface" id="total-amount">{totalAmount}</span>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-sm">
-                  <button className="w-full bg-primary text-on-primary font-label-md text-label-md py-sm rounded-lg hover:opacity-90 active:scale-98 transition-all duration-200 shadow-sm flex items-center justify-center gap-xs font-bold" id="drawer-buy-btn" onClick={handleBuyClick}>
+                <div className="flex flex-col gap-2">
+                  <button className="w-full bg-primary text-on-primary font-label-md text-label-md py-2.5 rounded-lg hover:opacity-90 active:scale-98 transition-all duration-200 shadow-sm flex items-center justify-center gap-xs font-bold" id="drawer-buy-btn" onClick={handleBuyClick}>
                     구매하기
                   </button>
                   {productId !== 7 && (
-                    <button className="w-full bg-surface-container text-primary font-label-md text-label-md py-sm rounded-lg hover:bg-surface-container-high active:scale-98 transition-all duration-200 flex items-center justify-center gap-xs" id="drawer-subscribe-btn" onClick={handleSubscribeClick}>
-                      정기구매 (할인혜택)
+                    <button className="w-full bg-surface-container text-primary font-label-md text-label-md py-2.5 rounded-lg hover:bg-surface-container-high active:scale-98 transition-all duration-200 flex items-center justify-center gap-xs font-semibold" id="drawer-subscribe-btn" onClick={handleSubscribeClick}>
+                      정기구매 (매회 {getPromoTierByPriceId(selectedPriceId).giftPoint.toLocaleString()}P 할인혜택)
                     </button>
                   )}
-                  <button className="w-full bg-transparent border border-primary text-primary font-label-md text-label-md py-sm rounded-lg hover:bg-surface-container-low active:scale-98 transition-all duration-200 flex items-center justify-center gap-xs" id="drawer-cart-btn" onClick={handleAddToCart}>
+                  <button className="w-full bg-transparent border border-primary text-primary font-label-md text-label-md py-2.5 rounded-lg hover:bg-surface-container-low active:scale-98 transition-all duration-200 flex items-center justify-center gap-xs" id="drawer-cart-btn" onClick={handleAddToCart}>
                     장바구니
                   </button>
                 </div>

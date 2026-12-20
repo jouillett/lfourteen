@@ -576,6 +576,16 @@ function OrderDetailContent() {
                     <span className="font-bold text-on-surface">총 결제금액</span>
                     <span className="font-bold text-primary text-[16px]">{order.total_price ? order.total_price.toLocaleString() : '0'}원</span>
                   </div>
+                  {Number(order.reward_point) > 0 && Number(order.status) !== 3 && Number(order.status) !== 8 && (
+                    <div className="flex justify-between items-center pt-1 text-[13px]">
+                      <span className="text-[#8A4B08] font-medium">
+                        {Number(order.status) === 2 ? "적립 완료 포인트" : "적립 예정 포인트 (배송완료 시)"}
+                      </span>
+                      <span className="font-bold text-[#8A4B08]">
+                        +{Number(order.reward_point).toLocaleString()}P
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

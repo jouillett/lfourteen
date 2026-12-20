@@ -6,6 +6,7 @@ import { sendSubscriptionAlimtalk } from "@/lib/alimtalk";
 import { formatCardPaymentMethod } from "@/lib/card";
 import { normalizeOrderSource } from "@/lib/orderSource";
 import { checkSubscriptionEligibility } from "@/lib/subscription";
+import { getQuitBlockStatus } from "@/lib/firstPurchaseServer";
 
 export async function issueBillingKeyAndSave(
   customerKey: string,
@@ -249,19 +250,28 @@ export async function executeBillingPayment(customerId: number, billingKey: stri
     let rewardPoint = 0;
 
     const customerGrade = String(customer.grade ?? '');
-    if (customerGrade !== '8') {
-      // Calculate reward point for subscription
-      const [priceRows]: any = await pool.query(
-        "SELECT id, price FROM prices WHERE id IN (1, 2, 3, 4, 9, 10, 11, 12)"
-      );
-      const priceMap: Record<number, number> = {};
-      for (const pr of priceRows) {
-        priceMap[Number(pr.id)] = Number(pr.price);
+    if (customerGrade !== '8' && customerGrade !== '7') {
+      const quitStatus = isFirstPayment
+        ? await getQuitBlockStatus(pool, receiverMobile)
+        : { blockedForFirstPurchase: false };
+
+      if (isFirstPayment && quitStatus.blockedForFirstPurchase) {
+        // Re-joined quit cherry-pickers do not get the large first-cycle point gift
+        rewardPoint = Math.round(chargedAmount * 0.01);
+      } else {
+        // Calculate reward point for subscription (5k / 10k / 20k / 30k)
+        const [priceRows]: any = await pool.query(
+          "SELECT id, price FROM prices WHERE id IN (1, 2, 3, 4, 9, 10, 11, 12)"
+        );
+        const priceMap: Record<number, number> = {};
+        for (const pr of priceRows) {
+          priceMap[Number(pr.id)] = Number(pr.price);
+        }
+        if (priceId === 1) rewardPoint = Math.max(0, (priceMap[1] || 65000) - (priceMap[9] || 60000));
+        else if (priceId === 2) rewardPoint = Math.max(0, (priceMap[2] || 110000) - (priceMap[10] || 100000));
+        else if (priceId === 3) rewardPoint = Math.max(0, (priceMap[3] || 270000) - (priceMap[11] || 250000));
+        else if (priceId === 4) rewardPoint = Math.max(0, (priceMap[4] || 480000) - (priceMap[12] || 450000));
       }
-      if (priceId === 1) rewardPoint = Math.max(0, (priceMap[1] || 65000) - (priceMap[9] || 60000));
-      else if (priceId === 2) rewardPoint = Math.max(0, (priceMap[2] || 110000) - (priceMap[10] || 100000));
-      else if (priceId === 3) rewardPoint = Math.max(0, (priceMap[3] || 270000) - (priceMap[11] || 250000));
-      else if (priceId === 4) rewardPoint = Math.max(0, (priceMap[4] || 480000) - (priceMap[12] || 450000));
 
       // Clean up expired points
       await pool.query('DELETE FROM points WHERE customer_id = ? AND expired_at < NOW()', [customerId]);

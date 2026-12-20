@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '../../../lib/db';
+import { getQuitBlockStatus } from '@/lib/firstPurchaseServer';
+import { isSpecialBandString, SPECIAL_BAND_PATH } from '@/lib/specialBand';
 
 export async function POST(req: Request) {
   try {
@@ -20,15 +22,11 @@ export async function POST(req: Request) {
       const cookieHeader = req.headers.get('cookie') || '';
       const cookieHasBandwalk =
         cookieHeader.includes('bandwalk_entry=1') ||
-        cookieHeader.includes('bandwalk') ||
-        cookieHeader.includes('%EC%98%AC%EB%B0%94%EB%A5%B8%EA%B1%B7%EA%B8%B0');
+        isSpecialBandString(cookieHeader);
 
       const isBandwalk =
         cookieHasBandwalk ||
-        (typeof redirect === 'string' &&
-          (redirect.includes('bandwalk') ||
-            redirect.includes('올바른걷기') ||
-            redirect.includes('%EC%98%AC%EB%B0%94%EB%A5%B8%EA%B1%B7%EA%B8%B0')));
+        (typeof redirect === 'string' && isSpecialBandString(redirect));
 
       const initialGrade = isBandwalk ? 7 : 9;
 
@@ -48,18 +46,9 @@ export async function POST(req: Request) {
       let givePoints = !isBandwalk;
       if (givePoints) {
         // Check if user exists in quit table
-        const [quitRows]: any = await connection.execute(
-          'SELECT created_at FROM quit WHERE mobile = ? ORDER BY created_at DESC LIMIT 1', 
-          [mobile]
-        );
-
-        if (quitRows.length > 0) {
-          const quitDate = new Date(quitRows[0].created_at);
-          const oneYearAgo = new Date();
-          oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-          if (quitDate > oneYearAgo) {
-            givePoints = false;
-          }
+        const quitStatus = await getQuitBlockStatus(connection, mobile);
+        if (quitStatus.blockedForSignup) {
+          givePoints = false;
         }
 
         if (givePoints) {
@@ -70,7 +59,8 @@ export async function POST(req: Request) {
           await connection.execute(pointsQuery, [customerId]);
           await connection.execute('UPDATE customers SET point = 1000 WHERE id = ?', [customerId]);
 
-          if (quitRows.length > 0) {
+          // Preserve quit record when user previously placed orders (blocks repeat first-purchase gifts)
+          if (quitStatus.hasRow && !quitStatus.hadOrder) {
             await connection.execute('DELETE FROM quit WHERE mobile = ?', [mobile]);
           }
         }
@@ -82,7 +72,7 @@ export async function POST(req: Request) {
         message: 'Customer registered successfully',
         userId: customerId,
         grade: initialGrade,
-        redirect: initialGrade === 7 ? '/올바른걷기' : (redirect || '/')
+        redirect: initialGrade === 7 ? SPECIAL_BAND_PATH : (redirect || '/')
       });
     } catch (err) {
       await connection.rollback();

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { isSessionExpired, clearUserSession } from "../../lib/session";
+import { SPECIAL_BAND_NAME, SPECIAL_BAND_PATH } from "../../lib/specialBand";
 
 export default function BandwalkGuard({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
@@ -14,14 +15,14 @@ export default function BandwalkGuard({ children }: { children: React.ReactNode 
 
       // Set cookies and session storage so all login/signup links keep this destination
       document.cookie = "bandwalk_entry=1; path=/; max-age=7200";
-      document.cookie = `oauth_redirect=${encodeURIComponent("/올바른걷기")}; path=/; max-age=7200`;
-      sessionStorage.setItem("bandwalkRedirect", "/올바른걷기");
+      document.cookie = `oauth_redirect=${encodeURIComponent(SPECIAL_BAND_PATH)}; path=/; max-age=7200`;
+      sessionStorage.setItem("bandwalkRedirect", SPECIAL_BAND_PATH);
       sessionStorage.setItem("specialEntry", "bandwalk");
 
       if (isSessionExpired()) {
         clearUserSession();
         alert("1시간 동안 활동이 없어 안전을 위해 자동 로그아웃되었습니다.");
-        window.location.href = `/login?redirect=${encodeURIComponent("/올바른걷기")}`;
+        window.location.href = `/login?redirect=${encodeURIComponent(SPECIAL_BAND_PATH)}`;
         return;
       }
 
@@ -52,7 +53,7 @@ export default function BandwalkGuard({ children }: { children: React.ReactNode 
           setAuthorized(true);
         } else {
           setAuthorized(false);
-          alert("올바른걷기밴드 전용 혜택 페이지입니다.\n(이미 혜택을 이용하셨거나 일반 회원인 경우 메인 페이지로 이동합니다)");
+          alert(`${SPECIAL_BAND_NAME} 밴드 전용 혜택 페이지입니다.\n(이미 혜택을 이용하셨거나 일반 회원인 경우 메인 페이지로 이동합니다)`);
           window.location.href = "/";
         }
       } else {
@@ -84,8 +85,8 @@ export default function BandwalkGuard({ children }: { children: React.ReactNode 
     <>
       {/* Exclusive Top Promo Banner */}
       <div className="bg-[#464837] text-white py-2 px-4 text-center text-[12.5px] sm:text-[13.5px] font-medium tracking-tight shadow-sm flex items-center justify-center gap-1.5">
-        <span className="material-symbols-outlined text-[16px] text-[#f2e0c3]">directions_walk</span>
-        <span>올바른걷기밴드 회원 전용 첫 구매 1회 특별 혜택가</span>
+        <span className="material-symbols-outlined text-[16px] text-[#f2e0c3]">local_florist</span>
+        <span>{SPECIAL_BAND_NAME} 밴드 회원 전용 첫 구매 1회 특별 혜택가</span>
       </div>
       {children}
     </>

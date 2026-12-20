@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { isSessionExpired, clearUserSession, recordSessionActivity } from "../lib/session";
+import { isSpecialBandString, SPECIAL_BAND_PATH } from "../lib/specialBand";
 
 export default function Header() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -16,11 +17,10 @@ export default function Header() {
 
     if (
       typeof window !== "undefined" &&
-      (window.location.pathname.includes("bandwalk") ||
-        window.location.pathname.includes("올바른걷기") ||
+      (isSpecialBandString(window.location.pathname) ||
         (typeof document !== "undefined" && document.cookie.includes("bandwalk_entry=1")))
     ) {
-      setLoginHref(`/login?redirect=${encodeURIComponent("/올바른걷기")}`);
+      setLoginHref(`/login?redirect=${encodeURIComponent(SPECIAL_BAND_PATH)}`);
     } else {
       setLoginHref("/login");
     }
@@ -58,7 +58,7 @@ export default function Header() {
       if (trulyLoggedIn && grade === "8") {
         setLogoHref("/confidential");
       } else if (trulyLoggedIn && grade === "7") {
-        setLogoHref("/올바른걷기");
+        setLogoHref(SPECIAL_BAND_PATH);
       } else {
         setLogoHref("/");
       }

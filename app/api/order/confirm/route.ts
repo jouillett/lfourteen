@@ -3,6 +3,8 @@ import pool from '../../../../lib/db';
 import { RowDataPacket } from '@/lib/db';
 import { formatCardPaymentMethod } from '@/lib/card';
 import { normalizeOrderSource } from '@/lib/orderSource';
+import { calculateFirstPurchaseRewardPoints } from '@/lib/rewardTiers';
+import { checkFirstPurchaseEligibility } from '@/lib/firstPurchaseServer';
 
 export async function POST(req: Request) {
   let connection;
@@ -64,12 +66,19 @@ export async function POST(req: Request) {
     const customerId = orderInfo?.userId ? Number(orderInfo.userId) : null;
     console.log('[confirm] customerId:', customerId, 'type:', typeof customerId, 'source:', orderInfo?.source);
 
+    const rawIsDefault = orderInfo?.isDefault ?? pendingAddress?.isDefault;
+    const isOrderDefault = rawIsDefault == 1 || rawIsDefault === true || rawIsDefault === '1' || rawIsDefault === 'true';
+
     // 2. Save Address if manual input tab was used
     if (pendingAddress && customerId && !pendingAddress.skipAddressInsert) {
       console.log('[confirm] Saving address...');
       
       const cleanRecipientPhone = (pendingAddress.recipientPhone || '').replace(/-/g, '');
       const cleanRecipientLandline = (pendingAddress.recipientLandline || '').replace(/-/g, '');
+
+      if (isOrderDefault) {
+        await connection.execute('UPDATE address SET is_default = 0 WHERE customer_id = ?', [customerId]);
+      }
 
       await connection.execute(
         `INSERT INTO address (customer_id, recipient_name, recipient_mobile, recipient_phone, zip_code, address, detail_address, is_default, written_at)
@@ -82,51 +91,39 @@ export async function POST(req: Request) {
           pendingAddress.zipCode || '',
           pendingAddress.address || '',
           pendingAddress.detailAddress || '',
-          pendingAddress.isDefault ? 1 : 0
+          isOrderDefault ? 1 : 0
         ]
       );
     }
 
-    // Update customer name if address is default and customer name is null
-    const rawIsDefault = orderInfo?.isDefault ?? pendingAddress?.isDefault;
-    const isOrderDefault = rawIsDefault == 1 || rawIsDefault === true || rawIsDefault === '1' || rawIsDefault === 'true';
+    // Update customer profile address when "기본 배송지로 저장" is checked (without overwriting login mobile)
     console.log('[confirm] isDefault check:', { rawIsDefault, isOrderDefault, customerId });
 
-    if (customerId) {
-      if (orderInfo?.updateCustomerProfileAddress && pendingAddress) {
-        // User explicitly asked to update profile address
-        const cleanRecipientPhone = (pendingAddress.recipientPhone || '').replace(/-/g, '');
-        await connection.execute(
-          'UPDATE customers SET name = ?, mobile = ?, zip_code = ?, address = ?, detail_address = ?, updated_at = NOW() WHERE id = ?',
-          [
-            pendingAddress.recipientName || '',
-            cleanRecipientPhone,
-            pendingAddress.zipCode || '',
-            pendingAddress.address || '',
-            pendingAddress.detailAddress || '',
-            customerId
-          ]
-        );
-        console.log('[confirm] Explicitly updated customer profile from pendingAddress');
-      } else if (isOrderDefault) {
-        // Fallback name update for default address if name was empty
-        const [custRows] = await connection.execute<RowDataPacket[]>(
-          'SELECT id, name FROM customers WHERE id = ? LIMIT 1',
-          [customerId]
-        );
-        console.log('[confirm] Customer rows found:', custRows.length, 'current name:', custRows[0]?.name);
-        if (custRows.length > 0) {
-          const currentName = custRows[0].name;
-          const nameIsEmpty = currentName === null || currentName === undefined || String(currentName).trim() === '' || String(currentName).toLowerCase() === 'null';
-          const newName = (orderInfo?.receiverName || pendingAddress?.recipientName || '').trim();
-          console.log('[confirm] nameIsEmpty:', nameIsEmpty, 'newName:', newName);
-          if (nameIsEmpty && newName) {
-            const [updateResult]: any = await connection.execute(
-              'UPDATE customers SET name = ? WHERE id = ?',
-              [newName, customerId]
-            );
-            console.log('[confirm] Name update affectedRows:', updateResult.affectedRows);
-          }
+    if (customerId && (orderInfo?.updateCustomerProfileAddress || isOrderDefault)) {
+      const [custRows] = await connection.execute<RowDataPacket[]>(
+        'SELECT id, name FROM customers WHERE id = ? LIMIT 1',
+        [customerId]
+      );
+      if (custRows.length > 0) {
+        const currentName = custRows[0].name;
+        const nameIsEmpty = currentName === null || currentName === undefined || String(currentName).trim() === '' || String(currentName).toLowerCase() === 'null';
+        const candidateName = (orderInfo?.receiverName || pendingAddress?.recipientName || '').trim();
+        const nextName = nameIsEmpty && candidateName ? candidateName : currentName;
+
+        if (pendingAddress && pendingAddress.zipCode && pendingAddress.address) {
+          await connection.execute(
+            'UPDATE customers SET name = ?, zip_code = ?, address = ?, detail_address = ?, updated_at = NOW() WHERE id = ?',
+            [
+              nextName,
+              pendingAddress.zipCode,
+              pendingAddress.address,
+              pendingAddress.detailAddress || '',
+              customerId
+            ]
+          );
+          console.log('[confirm] Updated customer profile address from default checkout address');
+        } else if (nameIsEmpty && candidateName) {
+          await connection.execute('UPDATE customers SET name = ? WHERE id = ?', [candidateName, customerId]);
         }
       }
     }
@@ -192,11 +189,18 @@ export async function POST(req: Request) {
     const isPendingPayment = (paymentMethod === '가상계좌' || paymentMethod === '계좌이체') && payment.status === 'WAITING_FOR_DEPOSIT';
     const initialStatus = isPendingPayment ? 99 : 0;
 
-    // Calculate reward point (1% of paid amount, 0 for grade 8 and grade 7)
+    // First purchase (no prior orders & not blocked by quit table): fixed tier gift (5k/10k/20k/30k)
+    // Subsequent orders: 1% of paid amount (0 for grade 7 and grade 8)
     let rewardPoint = 0;
-    if (customerId) {
-      const [custRows]: any = await connection.execute('SELECT grade FROM customers WHERE id = ?', [customerId]);
-      if (custRows.length > 0 && String(custRows[0].grade) !== '8' && String(custRows[0].grade) !== '7') {
+    let isFirstPurchaseReward = false;
+    if (customerId && Number(amount) > 0) {
+      const eligibility = await checkFirstPurchaseEligibility(connection, customerId, {
+        includePendingVirtualAccount: true,
+      });
+      if (eligibility.eligible) {
+        rewardPoint = calculateFirstPurchaseRewardPoints(itemsToInsert, Number(amount));
+        isFirstPurchaseReward = rewardPoint > 0;
+      } else if (eligibility.grade && eligibility.grade !== '8' && eligibility.grade !== '7') {
         rewardPoint = Math.round(Number(amount) * 0.01);
       }
     }
@@ -273,7 +277,7 @@ export async function POST(req: Request) {
 
     await connection.commit();
     console.log('[confirm] All done successfully!');
-    return NextResponse.json({ success: true, payment, rewardPoint });
+    return NextResponse.json({ success: true, payment, rewardPoint, isFirstPurchaseReward });
 
   } catch (error: any) {
     if (connection) {

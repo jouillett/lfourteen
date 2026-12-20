@@ -43,6 +43,7 @@ export async function GET(req: Request) {
         const nameStr = Buffer.isBuffer(row.product_name) ? row.product_name.toString('utf8') : row.product_name;
 
         const items = [{
+          price_id: Number(priceId),
           product_name: nameStr,
           option_name: row.option_quantity_val + "개",
           order_quantity: 1, // 'buy' means 1 set of the selected option
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
 
         const query = `
           SELECT 
+            oi.price_id,
             oi.quantity as order_quantity,
             p.image,
             p.name as product_name,
@@ -76,6 +78,7 @@ export async function GET(req: Request) {
           const nameStr = Buffer.isBuffer(row.product_name) ? row.product_name.toString('utf8') : row.product_name;
           
           return {
+            price_id: Number(row.price_id),
             product_name: nameStr,
             option_name: row.option_quantity_val + "개",
             order_quantity: row.order_quantity,
@@ -89,6 +92,7 @@ export async function GET(req: Request) {
         // Assume source === 'cart'
         const query = `
           SELECT 
+            c.priced_id as price_id,
             c.quantity as cart_quantity,
             p.image,
             p.name as product_name,
@@ -106,6 +110,7 @@ export async function GET(req: Request) {
           const nameStr = Buffer.isBuffer(row.product_name) ? row.product_name.toString('utf8') : row.product_name;
           
           return {
+            price_id: Number(row.price_id),
             product_name: nameStr,
             option_name: row.option_quantity_val + "개",
             order_quantity: row.cart_quantity,

@@ -4,6 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
 import ReelsSection from "./ReelsSection";
+import OfficialBenefitBanner from "./OfficialBenefitBanner";
+import OptionBenefitPreview from "./OptionBenefitPreview";
+import { getPromoTierByPriceId } from "@/lib/rewardTiers";
+import { getBandSpecialTierByPriceId, SPECIAL_BAND_PATH } from "@/lib/specialBand";
+import BandPriceCompareBanner from "./BandPriceCompareBanner";
+import BandOptionDiscountPreview from "./BandOptionDiscountPreview";
 
 export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0, initialQnaCount = 0, topReviews = [], productId = 1 }: { initialReviewCount?: number, averageRating?: number, initialQnaCount?: number, topReviews?: any[], productId?: number }) {
   const productConfigs = {
@@ -55,6 +61,8 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
   const initialValue = Object.keys(prices)[0];
 
   const [reviewCount, setReviewCount] = useState<number>(initialReviewCount);
+  const [selectedPriceId, setSelectedPriceId] = useState<string>(initialValue);
+  const [firstPurchaseEligible, setFirstPurchaseEligible] = useState<boolean | null>(null);
   const [qnaCount, setQnaCount] = useState<number>(initialQnaCount);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -124,7 +132,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
       sessionStorage.setItem("pendingAction", "cart");
       sessionStorage.setItem("pendingCartPricedId", pricedId.toString());
       alert("로그인이 필요합니다.");
-      const redirectTarget = productId === 7 ? "/올바른걷기" : "/";
+      const redirectTarget = productId === 7 ? SPECIAL_BAND_PATH : "/";
       window.location.href = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
       return;
     }
@@ -196,7 +204,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
       sessionStorage.setItem("pendingAction", "buy");
       sessionStorage.setItem("pendingBuyPricedId", pricedId.toString());
       alert("로그인이 필요합니다.");
-      const redirectTarget = productId === 7 ? "/올바른걷기" : "/";
+      const redirectTarget = productId === 7 ? SPECIAL_BAND_PATH : "/";
       window.location.href = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
       return;
     }
@@ -260,10 +268,13 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
         const customerId = localStorage.getItem("customerId");
         if (customerId) {
           try {
-            const res = await fetch(`/api/check-order?customerId=${customerId}&status=2,4&unreviewed=true`);
+            const res = await fetch(`/api/check-order?customerId=${customerId}&status=2,4&unreviewed=true&includeEligibility=true`);
             const data = await res.json();
             if (data.success) {
               setHasOrder(data.hasOrder);
+              if (typeof data.firstPurchaseEligible === "boolean") {
+                setFirstPurchaseEligible(data.firstPurchaseEligible);
+              }
             }
           } catch (err) {
             console.error("Error checking order status:", err);
@@ -340,6 +351,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
     
     const handlePriceChange = (e: Event) => {
       const val = (e.target as HTMLSelectElement).value;
+      setSelectedPriceId(val);
       const totalAmountEl = document.getElementById("m-total-amount");
       if (totalAmountEl) {
         if (prices[val]) totalAmountEl.textContent = prices[val];
@@ -394,6 +406,13 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
             </div>
 
             <section className="bg-[#FDF8F4] rounded-xl shadow-sm border border-surface-variant overflow-hidden" id="m-description">
+              <div className="p-3 pb-0">
+                {productId === 7 ? (
+                  <BandPriceCompareBanner />
+                ) : (
+                  <OfficialBenefitBanner onSubscribeClick={handleSubscribeClick} />
+                )}
+              </div>
               <div className="prose prose-on-surface max-w-none font-body-md text-body-md text-on-surface-variant space-y-sm">
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%"}} src="https://capofcom.mycafe24.com/l14_coordy/product/5383834b5b3bfe2017b727548b002180.jpg" alt=""/>
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%"}} src="https://capofcom.mycafe24.com/l14_coordy/product/0bbd8661cf5e44d2940ad140fdd2aaa4.jpg" alt=""/>
@@ -505,7 +524,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
           id="m-open-purchase"
           className="w-full max-w-[400px] bg-primary text-on-primary font-label-md text-label-md py-sm rounded-lg hover:opacity-90 active:scale-98 transition-all duration-200 shadow-sm flex items-center justify-center gap-xs font-bold"
         >
-          구매하기
+          {productId === 7 ? "구매하기 · 갱년기학교 최대 23% 특가" : "구매하기 · 첫구매/정기 최대 30,000P"}
         </button>
       </div>
 
@@ -551,6 +570,15 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
             </select>
           </div>
 
+          {productId === 7 ? (
+            <BandOptionDiscountPreview selectedPriceId={selectedPriceId} />
+          ) : (
+            <OptionBenefitPreview
+              selectedPriceId={selectedPriceId}
+              firstPurchaseEligible={firstPurchaseEligible}
+            />
+          )}
+
           <div className="flex justify-between items-center py-2">
             <span></span>
             <span className="font-label-md text-label-md font-bold text-primary">무료배송</span>
@@ -560,7 +588,14 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
 
           <div className="flex justify-between items-end mb-4">
             <span className="text-sm text-gray-600">총 금액</span>
-            <span className="text-xl font-bold text-black" id="m-total-amount">{prices[initialValue]}</span>
+            <div className="flex items-baseline gap-2">
+              {productId === 7 && (
+                <span className="text-sm text-[#8A857C] line-through">
+                  {getBandSpecialTierByPriceId(selectedPriceId).regularPrice.toLocaleString()}원
+                </span>
+              )}
+              <span className="text-xl font-bold text-black" id="m-total-amount">{prices[initialValue]}</span>
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -572,7 +607,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
             </button>
             {productId !== 7 && (
               <button className="w-full bg-surface-container text-primary font-bold py-3 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-all duration-200" onClick={handleSubscribeClick}>
-                정기구매 (할인혜택)
+                정기구매 (매회 {getPromoTierByPriceId(selectedPriceId).giftPoint.toLocaleString()}P 할인혜택)
               </button>
             )}
             <button className="w-full bg-white border border-[#7E715C] text-[#7E715C] font-bold py-3 rounded-lg flex items-center justify-center active:scale-98" onClick={handleAddToCart}>

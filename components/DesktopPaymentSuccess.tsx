@@ -14,6 +14,7 @@ export default function DesktopPaymentSuccess() {
   const [totalPoints, setTotalPoints] = useState<number>(0);
   const [userGrade, setUserGrade] = useState<string>("");
   const [virtualAccount, setVirtualAccount] = useState<any>(null);
+  const [isFirstPurchaseReward, setIsFirstPurchaseReward] = useState<boolean>(false);
   const fetchStarted = React.useRef(false);
 
   useEffect(() => {
@@ -117,6 +118,9 @@ export default function DesktopPaymentSuccess() {
           if (data.rewardPoint !== undefined && data.rewardPoint !== null) {
             setRewardPoint(Number(data.rewardPoint));
           }
+          if (typeof data.isFirstPurchaseReward === "boolean") {
+            setIsFirstPurchaseReward(data.isFirstPurchaseReward);
+          }
           clearOrderSource();
         } else {
           console.error("[DesktopPaymentSuccess] confirm failed:", data);
@@ -209,9 +213,16 @@ export default function DesktopPaymentSuccess() {
               if (earned <= 0) return null;
               return (
                 <div className="w-full text-center mb-6 opacity-0 animate-fade-up delay-100">
-                  <p className="text-[14px] text-primary font-medium bg-[#f2e0c3]/50 py-3 px-5 rounded-xl inline-flex items-center gap-2">
+                  <p className="text-[14px] text-primary font-medium bg-[#f2e0c3]/50 py-3 px-5 rounded-xl inline-flex flex-wrap items-center justify-center gap-1.5">
                     <span className="material-symbols-outlined text-[18px]">volunteer_activism</span>
-                    배송이 완료되면 <strong>{earned.toLocaleString()}원(전체 포인트: {(totalPoints + earned).toLocaleString()}원)</strong>이 적립됩니다.
+                    <span>배송이 완료되면</span>
+                    {isFirstPurchaseReward && (
+                      <span className="inline-flex items-center rounded-md bg-[#8A4B08] px-2 py-0.5 text-[12px] font-bold text-white">
+                        첫구매 혜택
+                      </span>
+                    )}
+                    <strong>{earned.toLocaleString()}원(전체 포인트: {(totalPoints + earned).toLocaleString()}원)</strong>
+                    <span>이 적립됩니다.</span>
                   </p>
                 </div>
               );

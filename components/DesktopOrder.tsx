@@ -11,8 +11,11 @@ import { formatCardPaymentMethod } from "@/lib/card";
 import { generateTossCustomerKey } from "@/lib/tossCustomerKey";
 import { isSessionExpired, clearUserSession } from "@/lib/session";
 import { getActiveOrderSource } from "@/lib/orderSource";
+import { calculateFirstPurchaseRewardPoints } from "@/lib/rewardTiers";
+import { openDaumPostcode } from "@/lib/daumPostcode";
 
 interface OrderItem {
+  price_id?: number;
   product_name: string;
   option_name: string;
   order_quantity: number;
@@ -46,6 +49,7 @@ export default function DesktopOrder() {
   const [memoType, setMemoType] = useState("배송 전에 미리 연락바랍니다.");
   const [memoCustom, setMemoCustom] = useState("");
   const [userGrade, setUserGrade] = useState<string | null>(null);
+  const [firstPurchaseEligible, setFirstPurchaseEligible] = useState<boolean | null>(null);
   const [originalProfileAddress, setOriginalProfileAddress] = useState<any>(null);
   const [hasAddressHistory, setHasAddressHistory] = useState<boolean>(true);
 
@@ -173,6 +177,17 @@ export default function DesktopOrder() {
           }
         });
     }
+
+    if (userId) {
+      fetch(`/api/check-order?customerId=${userId}&includeEligibility=true`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && typeof data.firstPurchaseEligible === "boolean") {
+            setFirstPurchaseEligible(data.firstPurchaseEligible);
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   // ── Toss: initialise widget ONCE when productTotal first becomes > 0 ──
@@ -254,42 +269,11 @@ export default function DesktopOrder() {
   };
 
   const execDaumPostcode = () => {
-    const openPostcode = () => {
-      new (window as any).daum.Postcode({
-        oncomplete: function(data: any) {
-          let addr = data.userSelectedType === 'R' ? data.roadAddress : data.jibunAddress;
-          let extraAddr = '';
-
-          if (data.userSelectedType === 'R') {
-            if (data.bname !== '' && /[동|로|가]$/g.test(data.bname)) extraAddr += data.bname;
-            if (data.buildingName !== '' && data.apartment === 'Y') {
-              extraAddr += (extraAddr !== '' ? ', ' + data.buildingName : data.buildingName);
-            }
-            if (extraAddr !== '') addr += ` (${extraAddr})`;
-          }
-
-          setZipcode(data.zonecode);
-          setAddress(addr);
-          document.getElementById('addressDetail')?.focus();
-        }
-      }).open();
-    };
-
-    if ((window as any).daum?.Postcode) {
-      openPostcode();
-    } else {
-      if (!document.querySelector('script[src*="postcode.v2.js"]')) {
-        const script = document.createElement('script');
-        script.src = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
-        document.head.appendChild(script);
-      }
-      const interval = setInterval(() => {
-        if ((window as any).daum?.Postcode) {
-          clearInterval(interval);
-          openPostcode();
-        }
-      }, 50);
-    }
+    openDaumPostcode((zonecode, addr) => {
+      setZipcode(zonecode);
+      setAddress(addr);
+      document.getElementById('addressDetail')?.focus();
+    });
   };
 
   const handleCheckout = async () => {
@@ -321,7 +305,7 @@ export default function DesktopOrder() {
 
     const userId = localStorage.getItem("customerId") || localStorage.getItem("userId");
     
-    let updateCustomerProfileAddress = false;
+    const updateCustomerProfileAddress = Boolean(isManual && saveDefault);
     let skipAddressInsert = false;
 
     if (isManual && !hasAddressHistory && originalProfileAddress) {
@@ -436,6 +420,12 @@ export default function DesktopOrder() {
   };
 
   const finalTotal = Math.max(0, productTotal + shippingCost - (usePoints ? pointAmount : 0));
+  const expectedRewardPoint =
+    userGrade === "7" || userGrade === "8" || finalTotal <= 0
+      ? 0
+      : firstPurchaseEligible
+      ? calculateFirstPurchaseRewardPoints(cartItems, finalTotal)
+      : Math.round(finalTotal * 0.01);
 
   return (
     <div className="bg-surface text-on-surface min-h-screen flex flex-col font-['Inter']">
@@ -444,7 +434,7 @@ export default function DesktopOrder() {
       
       <Header />
 
-      <main className="flex-grow max-w-7xl mx-auto px-md py-lg w-full">
+      <main className="flex-grow max-w-7xl mx-auto px-md lg:pr-24 py-lg w-full">
         <div className="mb-lg">
           <h2 className="font-headline-lg text-headline-lg text-on-surface">주문/결제</h2>
         </div>
@@ -672,6 +662,14 @@ export default function DesktopOrder() {
                 <span className="font-label-md text-label-md text-on-surface-variant">총 결제 금액</span>
                 <span className="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">{finalTotal.toLocaleString()}원</span>
               </div>
+              {expectedRewardPoint > 0 && (
+                <div className="rounded-lg bg-[#FAF4EA] border border-[#E5D8C3] px-3 py-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#504530]">
+                    {firstPurchaseEligible ? "🎁 첫 구매 선물 (배송완료 시)" : "✨ 재구매 적립 1% (배송완료 시)"}
+                  </span>
+                  <span className="font-bold text-[#8A4B08]">+{expectedRewardPoint.toLocaleString()}P</span>
+                </div>
+              )}
               <div className="mt-md">
                 <p className="font-caption text-caption text-on-surface-variant mb-md text-center">
                   위 주문 내용을 확인하였으며, 결제에 동의합니다.

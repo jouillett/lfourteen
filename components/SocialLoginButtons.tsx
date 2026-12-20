@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { isSpecialBandString, SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 interface SocialLoginButtonsProps {
   title?: string;
@@ -29,10 +30,9 @@ export default function SocialLoginButtons({
       if (
         (typeof document !== "undefined" && document.cookie.includes("bandwalk_entry=1")) ||
         sessionStorage.getItem("bandwalkRedirect") ||
-        window.location.pathname.includes("bandwalk") ||
-        window.location.pathname.includes("올바른걷기")
+        isSpecialBandString(window.location.pathname)
       ) {
-        return "/올바른걷기";
+        return SPECIAL_BAND_PATH;
       }
     }
     return "/";

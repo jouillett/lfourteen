@@ -170,15 +170,27 @@ export async function DELETE(req: Request) {
     try {
       await connection.beginTransaction();
 
-      // 0. Save mobile to quit table if not exists
+      // 0. Save mobile to quit table ONLY when the user has at least one valid order
+      // (preserve any pre-existing quit record if they re-withdraw later without ordering)
       const [customerRows]: any = await connection.execute('SELECT mobile FROM customers WHERE id = ?', [customerId]);
-      if (customerRows.length > 0 && customerRows[0].mobile) {
+      const [existingOrderRows]: any = await connection.execute(
+        'SELECT COUNT(*) AS cnt FROM orders WHERE customer_id = ? AND status IN (0, 1, 2)',
+        [customerId]
+      );
+      const hadOrderNow = Number(existingOrderRows?.[0]?.cnt || 0) > 0;
+      if (hadOrderNow && customerRows.length > 0 && customerRows[0].mobile) {
         const mobile = customerRows[0].mobile;
-        const [quitRows]: any = await connection.execute('SELECT * FROM quit WHERE mobile = ?', [mobile]);
+        const [quitRows]: any = await connection.execute('SELECT had_order FROM quit WHERE mobile = ?', [mobile]);
         if (quitRows.length === 0) {
-          await connection.execute('INSERT INTO quit (mobile, created_at) VALUES (?, NOW())', [mobile]);
+          await connection.execute(
+            'INSERT INTO quit (mobile, created_at, had_order) VALUES (?, NOW(), 1)',
+            [mobile]
+          );
         } else {
-          await connection.execute('UPDATE quit SET created_at = NOW() WHERE mobile = ?', [mobile]);
+          await connection.execute(
+            'UPDATE quit SET created_at = NOW(), had_order = 1 WHERE mobile = ?',
+            [mobile]
+          );
         }
       }
 

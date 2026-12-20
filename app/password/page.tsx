@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
+import { SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 export default function PasswordPage() {
   const [newPassword, setNewPassword] = useState("");
@@ -55,7 +56,7 @@ export default function PasswordPage() {
         (typeof document !== "undefined" && document.cookie.includes("bandwalk_entry=1")) ||
         sessionStorage.getItem("bandwalkRedirect")
       ) {
-        targetRedirect = "/올바른걷기";
+        targetRedirect = SPECIAL_BAND_PATH;
       }
     }
 
@@ -95,7 +96,7 @@ export default function PasswordPage() {
             localStorage.setItem("lastActivity", Date.now().toString());
 
             alert("회원가입이 완료되었습니다.");
-            const destination = userGrade === "7" ? "/올바른걷기" : (targetRedirect || "/");
+            const destination = userGrade === "7" ? SPECIAL_BAND_PATH : (targetRedirect || "/");
             window.location.href = destination;
             return;
           }

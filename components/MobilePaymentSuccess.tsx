@@ -13,6 +13,7 @@ export default function MobilePaymentSuccess() {
   const [userGrade, setUserGrade] = useState<string>("");
   const [virtualAccount, setVirtualAccount] = useState<any>(null);
   const [visible, setVisible] = useState(false);
+  const [isFirstPurchaseReward, setIsFirstPurchaseReward] = useState<boolean>(false);
   const fetchStarted = React.useRef(false);
 
   useEffect(() => {
@@ -113,6 +114,9 @@ export default function MobilePaymentSuccess() {
             }
             if (data.rewardPoint !== undefined && data.rewardPoint !== null) {
               setRewardPoint(Number(data.rewardPoint));
+            }
+            if (typeof data.isFirstPurchaseReward === "boolean") {
+              setIsFirstPurchaseReward(data.isFirstPurchaseReward);
             }
             clearOrderSource();
           } else {
@@ -264,11 +268,23 @@ export default function MobilePaymentSuccess() {
                 <p style={{
                   fontSize: '14px', color: '#504530', fontWeight: 500,
                   backgroundColor: 'rgba(242, 224, 195, 0.5)',
-                  padding: '12px 20px', borderRadius: '12px',
-                  display: 'inline-flex', alignItems: 'center', gap: '8px'
+                  padding: '12px 16px', borderRadius: '12px',
+                  display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '6px'
                 }}>
                   <span className="material-symbols-outlined" style={{fontSize: '18px'}}>volunteer_activism</span>
-                  배송이 완료되면 <strong style={{fontWeight: 700}}>{earned.toLocaleString()}원(전체 포인트: {(totalPoints + earned).toLocaleString()}원)</strong>이 적립됩니다.
+                  <span>배송이 완료되면</span>
+                  {isFirstPurchaseReward && (
+                    <span style={{
+                      display: 'inline-flex', alignItems: 'center',
+                      backgroundColor: '#8A4B08', color: '#ffffff',
+                      fontSize: '12px', fontWeight: 700,
+                      padding: '2px 8px', borderRadius: '6px'
+                    }}>
+                      첫구매 혜택
+                    </span>
+                  )}
+                  <strong style={{fontWeight: 700}}>{earned.toLocaleString()}원(전체 포인트: {(totalPoints + earned).toLocaleString()}원)</strong>
+                  <span>이 적립됩니다.</span>
                 </p>
               </div>
             );

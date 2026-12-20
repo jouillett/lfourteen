@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { getQuitBlockStatus } from "@/lib/firstPurchaseServer";
+import { isSpecialBandString, SPECIAL_BAND_NAME, SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 // Helper to normalize Korean mobile numbers (e.g. +82 10-1234-5678, +821012345678, 010-1234-5678)
 function normalizeMobile(raw: string | undefined | null): string {
@@ -84,7 +86,7 @@ function renderLoginSuccessHtml(options: {
           }
 
           <button id="proceedBtn" onclick="proceed()" style="width: 100%; padding: 14px 0; background: #2B231D; color: white; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; transition: transform 0.1s, opacity 0.2s; box-shadow: 0 2px 8px rgba(43,35,29,0.2);">
-            ${redirectTarget.includes("bandwalk") || redirectTarget.includes("올바른걷기") || redirectTarget.includes("%EC%98%AC%EB%B0%94%EB%A5%B8%EA%B1%B7%EA%B8%B0") ? "확인 (올바른걷기 특가로 이동)" : redirectTarget.includes("billing") ? "확인 (정기구매로 이동)" : "확인 (쇼핑하러 가기)"}
+            ${isSpecialBandString(redirectTarget) ? `확인 (${SPECIAL_BAND_NAME} 특가로 이동)` : redirectTarget.includes("billing") ? "확인 (정기구매로 이동)" : "확인 (쇼핑하러 가기)"}
           </button>
 
           <p style="font-size: 12px; color: #9E9B95; margin-top: 14px; margin-bottom: 0;">
@@ -317,12 +319,10 @@ export async function GET(request: NextRequest) {
 
     const isBandwalk =
       cookieBandwalk ||
-      redirectTarget.includes("bandwalk") ||
-      redirectTarget.includes("올바른걷기") ||
-      redirectTarget.includes("%EC%98%AC%EB%B0%94%EB%A5%B8%EA%B1%B7%EA%B8%B0");
+      isSpecialBandString(redirectTarget);
 
     if (isBandwalk) {
-      redirectTarget = "/올바른걷기";
+      redirectTarget = SPECIAL_BAND_PATH;
     }
 
     // 6. Database Processing: Check if customer exists by mobile
@@ -394,18 +394,9 @@ export async function GET(request: NextRequest) {
         let givePoints = !isBandwalk;
         if (givePoints) {
           // Check if user exists in quit table
-          const [quitRows]: any = await connection.execute(
-            "SELECT created_at FROM quit WHERE mobile = ? ORDER BY created_at DESC LIMIT 1",
-            [mobile]
-          );
-
-          if (quitRows.length > 0) {
-            const quitDate = new Date(quitRows[0].created_at);
-            const oneYearAgo = new Date();
-            oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-            if (quitDate > oneYearAgo) {
-              givePoints = false;
-            }
+          const quitStatus = await getQuitBlockStatus(connection, mobile);
+          if (quitStatus.blockedForSignup) {
+            givePoints = false;
           }
 
           if (givePoints) {
@@ -416,7 +407,8 @@ export async function GET(request: NextRequest) {
             );
             await connection.execute("UPDATE customers SET point = 1000 WHERE id = ?", [userId]);
             userPoints = 1000;
-            if (quitRows.length > 0) {
+            // Preserve quit record when user previously placed orders (blocks repeat first-purchase gifts)
+            if (quitStatus.hasRow && !quitStatus.hadOrder) {
               await connection.execute("DELETE FROM quit WHERE mobile = ?", [mobile]);
             }
           } else {
@@ -432,7 +424,7 @@ export async function GET(request: NextRequest) {
       if (userGrade === "8" && redirectTarget === "/") {
         redirectTarget = "/confidential";
       } else if (userGrade === "7") {
-        redirectTarget = "/올바른걷기";
+        redirectTarget = SPECIAL_BAND_PATH;
       } else if (userGrade !== "7" && isBandwalk) {
         // Not grade 7 customer cannot access bandwalk
         redirectTarget = "/";

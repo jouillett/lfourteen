@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import pool from '../../../lib/db';
+import { checkFirstPurchaseEligibility } from '@/lib/firstPurchaseServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get('customerId');
     const status = searchParams.get('status');
+    const includeEligibility = searchParams.get('includeEligibility') === 'true';
 
     if (!customerId) {
       return NextResponse.json({ success: false, message: 'Missing customerId' }, { status: 400 });
@@ -41,6 +43,18 @@ export async function GET(req: Request) {
 
       const count = orderRows[0].count;
       const hasOrder = count > 0;
+
+      if (includeEligibility) {
+        const eligibility = await checkFirstPurchaseEligibility(connection, customerId);
+        return NextResponse.json({
+          success: true,
+          hasOrder,
+          count,
+          firstPurchaseEligible: eligibility.eligible,
+          eligibilityReason: eligibility.reason,
+        });
+      }
+
       return NextResponse.json({ success: true, hasOrder, count });
     } finally {
       connection.release();

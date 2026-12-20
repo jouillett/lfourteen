@@ -6,6 +6,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import PhoneInput from "@/components/PhoneInput";
 import SocialLoginButtons from "@/components/SocialLoginButtons";
+import { SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 export default function JoinPage() {
   const [name, setName] = useState("");
@@ -23,7 +24,7 @@ export default function JoinPage() {
       let redirectParam = params.get("redirect");
       if (!redirectParam || redirectParam === "/") {
         if (document.cookie.includes("bandwalk_entry=1") || sessionStorage.getItem("bandwalkRedirect")) {
-          redirectParam = "/올바른걷기";
+          redirectParam = SPECIAL_BAND_PATH;
         }
       }
       if (redirectParam) {
@@ -124,7 +125,7 @@ export default function JoinPage() {
       let redirectParam = params.get("redirect") || redirectUrl;
       if (!redirectParam || redirectParam === "/") {
         if (document.cookie.includes("bandwalk_entry=1") || sessionStorage.getItem("bandwalkRedirect")) {
-          redirectParam = "/올바른걷기";
+          redirectParam = SPECIAL_BAND_PATH;
         }
       }
       const redirectQuery = redirectParam ? `&redirect=${encodeURIComponent(redirectParam)}` : "";

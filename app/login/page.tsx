@@ -6,6 +6,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import PhoneInput from "@/components/PhoneInput";
 import SocialLoginButtons from "@/components/SocialLoginButtons";
+import { isSpecialBandString, SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 export default function LoginPage() {
   const [phone, setPhone] = useState("");
@@ -24,7 +25,7 @@ export default function LoginPage() {
       let redirectParam = params.get("redirect");
       if (!redirectParam || redirectParam === "/") {
         if (document.cookie.includes("bandwalk_entry=1") || sessionStorage.getItem("bandwalkRedirect")) {
-          redirectParam = "/올바른걷기";
+          redirectParam = SPECIAL_BAND_PATH;
         }
       }
       if (redirectParam) {
@@ -72,7 +73,7 @@ export default function LoginPage() {
         let redirect = params.get("redirect") || redirectUrl;
         if (!redirect || redirect === "/") {
           if (document.cookie.includes("bandwalk_entry=1") || sessionStorage.getItem("bandwalkRedirect")) {
-            redirect = "/올바른걷기";
+            redirect = SPECIAL_BAND_PATH;
           } else {
             redirect = "/";
           }
@@ -81,8 +82,8 @@ export default function LoginPage() {
         if (String(data.grade) === "8" && (redirect === "/" || !redirect)) {
           redirect = "/confidential";
         } else if (String(data.grade) === "7") {
-          redirect = "/올바른걷기";
-        } else if (String(data.grade) !== "7" && (redirect.includes("bandwalk") || redirect.includes("올바른걷기") || redirect.includes("%EC%98%AC%EB%B0%94%EB%A5%B8%EA%B1%B7%EA%B8%B0"))) {
+          redirect = SPECIAL_BAND_PATH;
+        } else if (String(data.grade) !== "7" && isSpecialBandString(redirect)) {
           redirect = "/";
         }
 

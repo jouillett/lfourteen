@@ -1,6 +1,15 @@
+const KAKAO_POSTCODE_SCRIPT_URL = '//t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+
+function getPostcodeConstructor(): any {
+  if (typeof window === 'undefined') return null;
+  return (window as any).kakao?.Postcode || (window as any).daum?.Postcode || null;
+}
+
 export function openDaumPostcode(onSelect: (zipcode: string, address: string) => void) {
   const run = () => {
-    new (window as any).daum.Postcode({
+    const Postcode = getPostcodeConstructor();
+    if (!Postcode) return;
+    new Postcode({
       oncomplete: function(data: any) {
         let addr = data.userSelectedType === 'R' ? data.roadAddress : data.jibunAddress;
         let extraAddr = '';
@@ -16,16 +25,16 @@ export function openDaumPostcode(onSelect: (zipcode: string, address: string) =>
     }).open();
   };
 
-  if ((window as any).daum?.Postcode) {
+  if (getPostcodeConstructor()) {
     run();
   } else {
     if (!document.querySelector('script[src*="postcode.v2.js"]')) {
       const script = document.createElement('script');
-      script.src = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+      script.src = KAKAO_POSTCODE_SCRIPT_URL;
       document.head.appendChild(script);
     }
     const interval = setInterval(() => {
-      if ((window as any).daum?.Postcode) {
+      if (getPostcodeConstructor()) {
         clearInterval(interval);
         run();
       }

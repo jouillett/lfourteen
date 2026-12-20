@@ -18,11 +18,11 @@ const nextConfig = {
   async rewrites() {
     return [
       {
-        source: '/%EC%98%AC%EB%B0%94%EB%A5%B8%EA%B1%B7%EA%B8%B0',
+        source: '/%EA%B0%B1%EB%85%84%EA%B8%B0%ED%95%99%EA%B5%90',
         destination: '/bandwalk',
       },
       {
-        source: '/올바른걷기',
+        source: '/갱년기학교',
         destination: '/bandwalk',
       },
     ];

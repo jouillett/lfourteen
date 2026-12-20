@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Header from "../../../components/Header";
 import Footer from "../../../components/Footer";
+import { SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 export default function PaymentFailPage() {
   const [mounted, setMounted] = useState<boolean>(false);
@@ -79,7 +80,7 @@ export default function PaymentFailPage() {
     setAutoRedirecting(false);
     const grade = typeof window !== "undefined" ? localStorage.getItem("customerGrade") : null;
     if (grade === "7") {
-      window.location.href = "/올바른걷기";
+      window.location.href = SPECIAL_BAND_PATH;
     } else if (grade === "8") {
       window.location.href = "/confidential";
     } else {

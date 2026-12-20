@@ -128,8 +128,10 @@ input, textarea {
 }
 .sticky-panel {
   position: sticky;
-  top: 100px;
+  top: 92px;
   height: fit-content;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
 }
 .tabs-sticky {
   position: sticky;
