@@ -4,7 +4,8 @@ import { RowDataPacket } from '@/lib/db';
 import { formatCardPaymentMethod } from '@/lib/card';
 import { normalizeOrderSource } from '@/lib/orderSource';
 import { calculateFirstPurchaseRewardPoints } from '@/lib/rewardTiers';
-import { checkFirstPurchaseEligibility } from '@/lib/firstPurchaseServer';
+import { checkFirstPurchaseEligibility, decodeDbValue } from '@/lib/firstPurchaseServer';
+import { SPECIAL_BAND_NAME } from '@/lib/specialBand';
 
 export async function POST(req: Request) {
   let connection;
@@ -209,7 +210,19 @@ export async function POST(req: Request) {
       }
     }
 
-    const channelSource = normalizeOrderSource(orderInfo?.channelSource);
+    let customerSource: string | null = null;
+    if (customerId) {
+      const [srcRows]: any = await connection.execute(
+        'SELECT grade, source FROM customers WHERE id = ? LIMIT 1',
+        [customerId]
+      );
+      if (srcRows && srcRows.length > 0) {
+        const dbSrc = decodeDbValue(srcRows[0].source);
+        const dbGrade = decodeDbValue(srcRows[0].grade).trim();
+        customerSource = normalizeOrderSource(dbSrc) || (dbGrade === '7' ? SPECIAL_BAND_NAME : null);
+      }
+    }
+    const channelSource = normalizeOrderSource(orderInfo?.channelSource) || customerSource;
 
     console.log('[confirm] Inserting order... paymentMethod:', paymentMethod, 'initialStatus:', initialStatus, 'rewardPoint:', rewardPoint, 'isVipReward:', isVipReward, 'source:', channelSource);
     const [orderResult]: any = await connection.execute(

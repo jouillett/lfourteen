@@ -13,7 +13,9 @@ export default function ManagePage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [channelOrders, setChannelOrders] = useState<any[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
+  const [firstOrderPercent, setFirstOrderPercent] = useState<number>(0);
   const [settlementPercent, setSettlementPercent] = useState<number>(10);
+  const [expandedSource, setExpandedSource] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -290,6 +292,7 @@ export default function ManagePage() {
                       <tr>
                         <th className="px-6 py-4 font-bold">Name</th>
                         <th className="px-6 py-4 font-bold">Grade</th>
+                        <th className="px-6 py-4 font-bold">Source</th>
                         <th className="px-6 py-4 font-bold">Mobile</th>
                         <th className="px-6 py-4 font-bold">Created At</th>
                         <th className="px-6 py-4 font-bold">Total Spent</th>
@@ -305,6 +308,15 @@ export default function ManagePage() {
                         >
                           <td className="px-6 py-4">{customer.name}</td>
                           <td className="px-6 py-4">{customer.grade}</td>
+                          <td className="px-6 py-4">
+                            {customer.source ? (
+                              <span className="inline-flex items-center rounded-md bg-primary-container/60 px-2 py-0.5 text-xs font-semibold text-primary">
+                                {customer.source}
+                              </span>
+                            ) : (
+                              <span className="text-on-surface-variant">-</span>
+                            )}
+                          </td>
                           <td className="px-6 py-4">{customer.mobile}</td>
                           <td className="px-6 py-4">{formatDate(customer.created_at)}</td>
                           <td className="px-6 py-4">{customer.total_spent ? Number(customer.total_spent).toLocaleString() : '0'}원</td>
@@ -333,11 +345,18 @@ export default function ManagePage() {
 
                 const summaryMap = new Map<string, {
                   source: string;
+                  firstConfirmedCount: number;
+                  firstConfirmedAmount: number;
+                  repeatConfirmedCount: number;
+                  repeatConfirmedAmount: number;
                   confirmedCount: number;
                   confirmedAmount: number;
+                  firstPendingCount: number;
+                  repeatPendingCount: number;
                   pendingCount: number;
                   pendingAmount: number;
                   cancelledCount: number;
+                  orders: any[];
                 }>();
 
                 for (const order of filteredChannelOrders) {
@@ -345,23 +364,47 @@ export default function ManagePage() {
                   if (!key) continue;
                   const entry = summaryMap.get(key) || {
                     source: key,
+                    firstConfirmedCount: 0,
+                    firstConfirmedAmount: 0,
+                    repeatConfirmedCount: 0,
+                    repeatConfirmedAmount: 0,
                     confirmedCount: 0,
                     confirmedAmount: 0,
+                    firstPendingCount: 0,
+                    repeatPendingCount: 0,
                     pendingCount: 0,
                     pendingAmount: 0,
                     cancelledCount: 0,
+                    orders: [],
                   };
                   const status = Number(order.status);
                   const paidAmount = Number(order.total_price || 0);
+                  const seq = Number(order.valid_order_seq || 0);
+                  const isSpecialPrice = Number(order.is_special_band_price) === 1;
+                  const isFirstPhase = isSpecialPrice || seq <= 1;
+
                   if (status === 2) {
                     entry.confirmedCount += 1;
                     entry.confirmedAmount += paidAmount;
+                    if (isFirstPhase) {
+                      entry.firstConfirmedCount += 1;
+                      entry.firstConfirmedAmount += paidAmount;
+                    } else {
+                      entry.repeatConfirmedCount += 1;
+                      entry.repeatConfirmedAmount += paidAmount;
+                    }
                   } else if (status === 0 || status === 1 || status === 99) {
                     entry.pendingCount += 1;
                     entry.pendingAmount += paidAmount;
+                    if (isFirstPhase) {
+                      entry.firstPendingCount += 1;
+                    } else {
+                      entry.repeatPendingCount += 1;
+                    }
                   } else if (status === 3 || status === 6 || status === 7 || status === 8) {
                     entry.cancelledCount += 1;
                   }
+                  entry.orders.push({ ...order, isFirstPhase, seq });
                   summaryMap.set(key, entry);
                 }
 
@@ -373,12 +416,12 @@ export default function ManagePage() {
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                       <div>
-                        <h2 className="text-[22px] font-bold text-on-surface">셀러(채널)별 정산 요약 (Orders Source)</h2>
+                        <h2 className="text-[22px] font-bold text-on-surface">셀러(채널)별 정산 요약 (1회차 특가 / 2회차+ 재구매 분리 집계)</h2>
                         <p className="text-sm text-on-surface-variant mt-1">
-                          전용 링크(예: https://lfourteen.life/jamjam) 유입 주문의 포인트 차감 후 실결제액(total_price) 기준 정산입니다.
+                          유입 채널 회원의 첫 구매(1회차·특가)와 이후 일반몰 재구매(2회차+) 실결제액을 구분하여 투명하게 집계합니다.
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <select
                           value={selectedMonth}
                           onChange={(e) => setSelectedMonth(e.target.value)}
@@ -389,29 +432,66 @@ export default function ManagePage() {
                             <option key={m} value={m}>{m}</option>
                           ))}
                         </select>
-                        <select
-                          value={[10, 12, 15].includes(settlementPercent) ? String(settlementPercent) : "custom"}
-                          onChange={(e) => {
-                            if (e.target.value !== "custom") {
-                              setSettlementPercent(Number(e.target.value));
-                            }
-                          }}
-                          className="border border-outline-variant bg-surface-container-lowest rounded-lg px-3 py-2 text-sm text-on-surface"
-                        >
-                          <option value="10">정산율 10% (기본)</option>
-                          <option value="12">정산율 12% (우대)</option>
-                          <option value="15">정산율 15% (최대)</option>
-                          {![10, 12, 15].includes(settlementPercent) && (
-                            <option value="custom">직접 입력 ({settlementPercent}%)</option>
-                          )}
-                        </select>
-                        <div className="flex items-center border border-outline-variant bg-surface-container-lowest rounded-lg px-2.5 py-1.5 text-sm text-on-surface">
+                        <div className="flex items-center gap-1.5 border border-outline-variant bg-surface-container-lowest rounded-lg px-3 py-1.5 text-sm text-on-surface">
+                          <span className="text-xs text-on-surface-variant font-medium">1회차(특가)</span>
+                          <select
+                            value={[0, 3, 5, 10].includes(firstOrderPercent) ? String(firstOrderPercent) : "custom"}
+                            onChange={(e) => {
+                              if (e.target.value !== "custom") {
+                                setFirstOrderPercent(Number(e.target.value));
+                              }
+                            }}
+                            className="bg-transparent text-sm font-medium focus:outline-none"
+                          >
+                            <option value="0">0% (제외)</option>
+                            <option value="3">3%</option>
+                            <option value="5">5%</option>
+                            <option value="10">10%</option>
+                            {![0, 3, 5, 10].includes(firstOrderPercent) && (
+                              <option value="custom">직접 ({firstOrderPercent}%)</option>
+                            )}
+                          </select>
                           <input
                             type="number"
                             min={0}
                             max={100}
                             step={0.5}
-                            aria-label="정산율 직접 입력"
+                            aria-label="1회차 정산율 직접 입력"
+                            value={firstOrderPercent}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              if (!Number.isNaN(val)) {
+                                setFirstOrderPercent(Math.min(100, Math.max(0, val)));
+                              }
+                            }}
+                            className="w-11 bg-transparent text-right border-l border-outline-variant pl-1 focus:outline-none"
+                          />
+                          <span className="text-xs text-on-surface-variant">%</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 border border-outline-variant bg-surface-container-lowest rounded-lg px-3 py-1.5 text-sm text-on-surface">
+                          <span className="text-xs text-on-surface-variant font-medium">2회차+(재구매)</span>
+                          <select
+                            value={[10, 12, 15].includes(settlementPercent) ? String(settlementPercent) : "custom"}
+                            onChange={(e) => {
+                              if (e.target.value !== "custom") {
+                                setSettlementPercent(Number(e.target.value));
+                              }
+                            }}
+                            className="bg-transparent text-sm font-medium focus:outline-none"
+                          >
+                            <option value="10">10% (기본)</option>
+                            <option value="12">12% (우대)</option>
+                            <option value="15">15% (최대)</option>
+                            {![10, 12, 15].includes(settlementPercent) && (
+                              <option value="custom">직접 ({settlementPercent}%)</option>
+                            )}
+                          </select>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            aria-label="재구매 정산율 직접 입력"
                             value={settlementPercent}
                             onChange={(e) => {
                               const val = Number(e.target.value);
@@ -419,9 +499,9 @@ export default function ManagePage() {
                                 setSettlementPercent(Math.min(100, Math.max(0, val)));
                               }
                             }}
-                            className="w-14 bg-transparent text-right focus:outline-none"
+                            className="w-11 bg-transparent text-right border-l border-outline-variant pl-1 focus:outline-none"
                           />
-                          <span className="ml-1 text-on-surface-variant">%</span>
+                          <span className="text-xs text-on-surface-variant">%</span>
                         </div>
                       </div>
                     </div>
@@ -431,35 +511,133 @@ export default function ManagePage() {
                         유입 채널(source)이 기록된 주문이 없습니다.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto border border-outline-variant rounded-xl">
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                          <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface">
-                            <tr>
-                              <th className="px-6 py-4 font-bold">Source (채널)</th>
-                              <th className="px-6 py-4 font-bold">확정 주문 (배송완료)</th>
-                              <th className="px-6 py-4 font-bold">확정 실결제액</th>
-                              <th className="px-6 py-4 font-bold">예상 정산금 ({settlementPercent}%)</th>
-                              <th className="px-6 py-4 font-bold">진행중 주문 (결제/배송대기)</th>
-                              <th className="px-6 py-4 font-bold">진행중 실결제액</th>
-                              <th className="px-6 py-4 font-bold">취소/환불</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-outline-variant bg-surface-container-lowest">
-                            {summaryRows.map((row) => (
-                              <tr key={row.source} className="hover:bg-surface-container-low transition-colors">
-                                <td className="px-6 py-4 font-bold text-primary">{row.source}</td>
-                                <td className="px-6 py-4">{row.confirmedCount}건</td>
-                                <td className="px-6 py-4">{row.confirmedAmount.toLocaleString()}원</td>
-                                <td className="px-6 py-4 font-bold text-on-surface">
-                                  {Math.round(row.confirmedAmount * (settlementPercent / 100)).toLocaleString()}원
-                                </td>
-                                <td className="px-6 py-4">{row.pendingCount}건</td>
-                                <td className="px-6 py-4">{row.pendingAmount.toLocaleString()}원</td>
-                                <td className="px-6 py-4 text-on-surface-variant">{row.cancelledCount}건</td>
+                      <div className="flex flex-col gap-4">
+                        <div className="overflow-x-auto border border-outline-variant rounded-xl">
+                          <table className="w-full text-left text-sm whitespace-nowrap">
+                            <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface">
+                              <tr>
+                                <th className="px-5 py-4 font-bold">Source (채널)</th>
+                                <th className="px-5 py-4 font-bold">1회차(특가) 확정</th>
+                                <th className="px-5 py-4 font-bold text-[#8A4B08]">2회차+(재구매) 확정</th>
+                                <th className="px-5 py-4 font-bold">총 확정 실결제액</th>
+                                <th className="px-5 py-4 font-bold">예상 정산금 ({firstOrderPercent}% / {settlementPercent}%)</th>
+                                <th className="px-5 py-4 font-bold">진행중 (1회/재구매)</th>
+                                <th className="px-5 py-4 font-bold">취소/환불</th>
+                                <th className="px-5 py-4 font-bold text-right">내역</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-outline-variant bg-surface-container-lowest">
+                              {summaryRows.map((row) => {
+                                const firstPayout = Math.round(row.firstConfirmedAmount * (firstOrderPercent / 100));
+                                const repeatPayout = Math.round(row.repeatConfirmedAmount * (settlementPercent / 100));
+                                const totalPayout = firstPayout + repeatPayout;
+                                const isExpanded = expandedSource === row.source;
+                                return (
+                                  <tr key={row.source} className="hover:bg-surface-container-low transition-colors">
+                                    <td className="px-5 py-4 font-bold text-primary">{row.source}</td>
+                                    <td className="px-5 py-4">
+                                      <div className="font-medium text-on-surface">{row.firstConfirmedAmount.toLocaleString()}원</div>
+                                      <div className="text-xs text-on-surface-variant">{row.firstConfirmedCount}건</div>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                      <div className="font-bold text-[#8A4B08]">{row.repeatConfirmedAmount.toLocaleString()}원</div>
+                                      <div className="text-xs text-on-surface-variant">{row.repeatConfirmedCount}건</div>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                      <div className="font-semibold text-on-surface">{row.confirmedAmount.toLocaleString()}원</div>
+                                      <div className="text-xs text-on-surface-variant">총 {row.confirmedCount}건</div>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                      <div className="font-bold text-on-surface">{totalPayout.toLocaleString()}원</div>
+                                      <div className="text-xs text-on-surface-variant">
+                                        1회 {firstPayout.toLocaleString()} + 재구매 {repeatPayout.toLocaleString()}
+                                      </div>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                      <div className="font-medium">{row.pendingAmount.toLocaleString()}원</div>
+                                      <div className="text-xs text-on-surface-variant">
+                                        1회 {row.firstPendingCount}건 · 재구매 {row.repeatPendingCount}건
+                                      </div>
+                                    </td>
+                                    <td className="px-5 py-4 text-on-surface-variant">{row.cancelledCount}건</td>
+                                    <td className="px-5 py-4 text-right">
+                                      <button
+                                        type="button"
+                                        onClick={() => setExpandedSource(isExpanded ? null : row.source)}
+                                        className="px-3 py-1 rounded-lg border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer"
+                                      >
+                                        {isExpanded ? "접기" : `상세 (${row.orders.length})`}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {expandedSource && (() => {
+                          const target = summaryRows.find((r) => r.source === expandedSource);
+                          if (!target) return null;
+                          return (
+                            <div className="border border-outline-variant rounded-xl bg-surface-container-lowest p-4">
+                              <div className="flex items-center justify-between mb-3">
+                                <h3 className="font-bold text-base text-on-surface">
+                                  [{target.source}] 채널 주문 상세 내역 ({target.orders.length}건)
+                                </h3>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedSource(null)}
+                                  className="text-xs text-on-surface-variant hover:text-on-surface underline cursor-pointer"
+                                >
+                                  닫기
+                                </button>
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs whitespace-nowrap">
+                                  <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant">
+                                    <tr>
+                                      <th className="px-4 py-2.5 font-bold">주문일시</th>
+                                      <th className="px-4 py-2.5 font-bold">주문번호</th>
+                                      <th className="px-4 py-2.5 font-bold">주문자</th>
+                                      <th className="px-4 py-2.5 font-bold">구분</th>
+                                      <th className="px-4 py-2.5 font-bold">상품명</th>
+                                      <th className="px-4 py-2.5 font-bold">실결제액</th>
+                                      <th className="px-4 py-2.5 font-bold">상태</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-outline-variant/60">
+                                    {target.orders.map((ord) => (
+                                      <tr key={ord.id} className="hover:bg-surface-container-low/50">
+                                        <td className="px-4 py-2.5">{ord.created_at_str}</td>
+                                        <td className="px-4 py-2.5 font-mono">{ord.order_number}</td>
+                                        <td className="px-4 py-2.5">{ord.customer_name || '-'}</td>
+                                        <td className="px-4 py-2.5">
+                                          {Number(ord.status) === 3 || Number(ord.status) === 8 ? (
+                                            <span className="inline-flex rounded bg-surface-container px-2 py-0.5 font-semibold text-on-surface-variant">
+                                              취소/환불
+                                            </span>
+                                          ) : ord.isFirstPhase ? (
+                                            <span className="inline-flex rounded bg-surface-container-high px-2 py-0.5 font-semibold text-on-surface">
+                                              1회차 (특가·첫구매)
+                                            </span>
+                                          ) : (
+                                            <span className="inline-flex rounded bg-[#FEF3C7] px-2 py-0.5 font-bold text-[#8A4B08]">
+                                              {ord.seq}회차 (재구매)
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="px-4 py-2.5">{ord.order_name}</td>
+                                        <td className="px-4 py-2.5 font-semibold">{Number(ord.total_price || 0).toLocaleString()}원</td>
+                                        <td className="px-4 py-2.5">{getStatusText(ord.status)}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                   </>

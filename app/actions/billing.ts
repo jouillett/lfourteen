@@ -7,6 +7,7 @@ import { formatCardPaymentMethod } from "@/lib/card";
 import { normalizeOrderSource } from "@/lib/orderSource";
 import { checkSubscriptionEligibility } from "@/lib/subscription";
 import { checkFirstPurchaseEligibility, getQuitBlockStatus } from "@/lib/firstPurchaseServer";
+import { SPECIAL_BAND_NAME } from "@/lib/specialBand";
 
 export async function issueBillingKeyAndSave(
   customerKey: string,
@@ -368,7 +369,8 @@ export async function executeBillingPayment(customerId: number, billingKey: stri
     }
 
     // 6. Insert into orders and order_items
-    const normalizedSource = normalizeOrderSource(channelSource);
+    const customerSource = normalizeOrderSource(parseBuffer(customer.source)) || (customerGrade === '7' ? SPECIAL_BAND_NAME : null);
+    const normalizedSource = normalizeOrderSource(channelSource) || customerSource;
     const [orderResult]: any = await pool.query(
       `INSERT INTO orders (order_number, order_name, customer_id, total_price, used_point, reward_point, is_vip_reward, payment_key, payment_method, receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,

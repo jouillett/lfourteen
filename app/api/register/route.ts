@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import pool from '../../../lib/db';
 import { getQuitBlockStatus } from '@/lib/firstPurchaseServer';
-import { isSpecialBandString, SPECIAL_BAND_PATH } from '@/lib/specialBand';
+import { isSpecialBandString, SPECIAL_BAND_NAME, SPECIAL_BAND_PATH } from '@/lib/specialBand';
+import { extractOrderSourceFromCookieHeader } from '@/lib/orderSource';
 
 export async function POST(req: Request) {
   try {
@@ -31,16 +32,21 @@ export async function POST(req: Request) {
       const quitStatus = await getQuitBlockStatus(connection, mobile);
       const bandwalkBlockedByQuit = isBandwalk && quitStatus.blockedForFirstPurchase;
       const initialGrade = isBandwalk && !bandwalkBlockedByQuit ? 7 : 9;
+      const customerSource =
+        initialGrade === 7
+          ? SPECIAL_BAND_NAME
+          : extractOrderSourceFromCookieHeader(cookieHeader);
 
       const customerQuery = `
-        INSERT INTO customers (mobile, password, name, grade, point)
-        VALUES (?, ?, ?, ?, 0)
+        INSERT INTO customers (mobile, password, name, grade, point, source)
+        VALUES (?, ?, ?, ?, 0, ?)
       `;
       const [customerResult]: any = await connection.execute(customerQuery, [
         mobile, 
         encryptedPassword, 
         name ? String(name).trim() : '',
-        initialGrade
+        initialGrade,
+        customerSource
       ]);
       const customerId = customerResult.insertId;
 

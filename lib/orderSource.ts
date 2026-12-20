@@ -1,3 +1,5 @@
+import { SPECIAL_BAND_NAME } from './specialBand';
+
 const ORDER_SOURCE_REGEX = /^[a-zA-Z0-9_-]{2,40}$/;
 
 const RESERVED_SOURCES = new Set([
@@ -47,9 +49,21 @@ const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export function normalizeOrderSource(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().toLowerCase();
+  if (trimmed === SPECIAL_BAND_NAME) return SPECIAL_BAND_NAME;
   if (!ORDER_SOURCE_REGEX.test(trimmed)) return null;
   if (RESERVED_SOURCES.has(trimmed)) return null;
   return trimmed;
+}
+
+export function extractOrderSourceFromCookieHeader(cookieHeader: string | null | undefined): string | null {
+  if (!cookieHeader) return null;
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`));
+  if (!match || !match[1]) return null;
+  try {
+    return normalizeOrderSource(decodeURIComponent(match[1]));
+  } catch {
+    return normalizeOrderSource(match[1]);
+  }
 }
 
 export function saveOrderSource(raw: unknown): string | null {

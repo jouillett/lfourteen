@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getQuitBlockStatus } from "@/lib/firstPurchaseServer";
 import { isSpecialBandString, SPECIAL_BAND_NAME, SPECIAL_BAND_PATH } from "@/lib/specialBand";
+import { extractOrderSourceFromCookieHeader } from "@/lib/orderSource";
 
 // Helper to normalize Korean mobile numbers (e.g. +82 10-1234-5678, +821012345678, 010-1234-5678)
 function normalizeMobile(raw: string | undefined | null): string {
@@ -414,11 +415,15 @@ export async function GET(request: NextRequest) {
         bandwalkBlocked = isBandwalk && quitStatus.blockedForFirstPurchase;
         const initialGrade = isBandwalk && !bandwalkBlocked ? "7" : "9";
         userGrade = initialGrade;
+        const customerSource =
+          initialGrade === "7"
+            ? SPECIAL_BAND_NAME
+            : extractOrderSourceFromCookieHeader(request.headers.get("cookie"));
 
         const [insertResult]: any = await connection.execute(
-          `INSERT INTO customers (mobile, password, name, email, grade, point, login)
-           VALUES (?, ?, ?, ?, ?, 0, NOW())`,
-          [mobile, encryptedPassword, name, email, initialGrade]
+          `INSERT INTO customers (mobile, password, name, email, grade, point, login, source)
+           VALUES (?, ?, ?, ?, ?, 0, NOW(), ?)`,
+          [mobile, encryptedPassword, name, email, initialGrade, customerSource]
         );
         userId = insertResult.insertId;
 

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { isSessionExpired, clearUserSession } from "../../lib/session";
 import { SPECIAL_BAND_NAME, SPECIAL_BAND_PATH } from "../../lib/specialBand";
+import { saveOrderSource } from "../../lib/orderSource";
 
 export default function BandwalkGuard({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
@@ -18,6 +19,7 @@ export default function BandwalkGuard({ children }: { children: React.ReactNode 
       document.cookie = `oauth_redirect=${encodeURIComponent(SPECIAL_BAND_PATH)}; path=/; max-age=7200`;
       sessionStorage.setItem("bandwalkRedirect", SPECIAL_BAND_PATH);
       sessionStorage.setItem("specialEntry", "bandwalk");
+      saveOrderSource(SPECIAL_BAND_NAME);
 
       if (isSessionExpired()) {
         clearUserSession();
