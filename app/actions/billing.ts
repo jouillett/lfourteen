@@ -6,7 +6,7 @@ import { sendSubscriptionAlimtalk } from "@/lib/alimtalk";
 import { formatCardPaymentMethod } from "@/lib/card";
 import { normalizeOrderSource } from "@/lib/orderSource";
 import { checkSubscriptionEligibility } from "@/lib/subscription";
-import { getQuitBlockStatus } from "@/lib/firstPurchaseServer";
+import { checkFirstPurchaseEligibility, getQuitBlockStatus } from "@/lib/firstPurchaseServer";
 
 export async function issueBillingKeyAndSave(
   customerKey: string,
@@ -250,12 +250,20 @@ export async function executeBillingPayment(customerId: number, billingKey: stri
     let rewardPoint = 0;
 
     const customerGrade = String(customer.grade ?? '');
+    let isVipReward = 0;
     if (customerGrade !== '8' && customerGrade !== '7') {
+      const eligibility = isFirstPayment
+        ? await checkFirstPurchaseEligibility(pool, customerId, { includePendingVirtualAccount: true })
+        : null;
       const quitStatus = isFirstPayment
         ? await getQuitBlockStatus(pool, receiverMobile)
         : { blockedForFirstPurchase: false };
 
-      if (isFirstPayment && quitStatus.blockedForFirstPurchase) {
+      if (eligibility?.isVipEligible) {
+        isVipReward = 1;
+      }
+
+      if (isFirstPayment && quitStatus.blockedForFirstPurchase && !eligibility?.isVipEligible) {
         // Re-joined quit cherry-pickers do not get the large first-cycle point gift
         rewardPoint = Math.round(chargedAmount * 0.01);
       } else {
@@ -362,10 +370,14 @@ export async function executeBillingPayment(customerId: number, billingKey: stri
     // 6. Insert into orders and order_items
     const normalizedSource = normalizeOrderSource(channelSource);
     const [orderResult]: any = await pool.query(
-      `INSERT INTO orders (order_number, order_name, customer_id, total_price, used_point, reward_point, payment_key, payment_method, receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
-      [orderId, orderNameText, customerId, chargedAmount, usedPoint, rewardPoint, paymentKey, paymentMethod, receiverName, receiverMobile, receiverPhone, fullAddress, normalizedSource]
+      `INSERT INTO orders (order_number, order_name, customer_id, total_price, used_point, reward_point, is_vip_reward, payment_key, payment_method, receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
+      [orderId, orderNameText, customerId, chargedAmount, usedPoint, rewardPoint, isVipReward, paymentKey, paymentMethod, receiverName, receiverMobile, receiverPhone, fullAddress, normalizedSource]
     );
+
+    if (isVipReward === 1 && customerId) {
+      await pool.query('UPDATE customers SET last_vip_reward = 1 WHERE id = ?', [customerId]);
+    }
 
     const insertedOrderId = orderResult.insertId;
 

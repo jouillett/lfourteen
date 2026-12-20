@@ -51,6 +51,12 @@ export async function GET(req: Request) {
           hasOrder,
           count,
           firstPurchaseEligible: eligibility.eligible,
+          isFirstPurchase: eligibility.isFirstPurchase,
+          isVipEligible: eligibility.isVipEligible,
+          rewardType: eligibility.rewardType,
+          purchaseCount: eligibility.purchaseCount,
+          lastVipReward: eligibility.lastVipReward,
+          grade: eligibility.grade,
           eligibilityReason: eligibility.reason,
         });
       }

@@ -46,8 +46,11 @@ function renderLoginSuccessHtml(options: {
   isNewUser: boolean;
   redirectTarget: string;
   provider: "kakao" | "naver";
+  bandwalkBlocked?: boolean;
+  vipEligible?: boolean;
+  purchaseCount?: number;
 }) {
-  const { userId, userName, userGrade, userPoints, isNewUser, redirectTarget, provider } = options;
+  const { userId, userName, userGrade, userPoints, isNewUser, redirectTarget, provider, bandwalkBlocked, vipEligible, purchaseCount } = options;
 
   return new NextResponse(
     `<!DOCTYPE html>
@@ -74,9 +77,17 @@ function renderLoginSuccessHtml(options: {
           </p>
 
           ${
-            isNewUser
+            isNewUser && bandwalkBlocked
+              ? `<div style="background: #FDF3F2; border: 1px solid #F3C6C2; border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #8A2C23; text-align: center; line-height: 1.5;">
+                  기존 구매·탈퇴 이력이 있어 <strong>${SPECIAL_BAND_NAME} 첫 구매 특가</strong> 대상에서 제외되어 일반 회원으로 가입되었습니다.
+                </div>`
+              : isNewUser && userPoints > 0
               ? `<div style="background: #FDF8F0; border: 1px solid #F5E6D0; border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #7A5222; text-align: center;">
-                  🎉 신규 가입 축하 <strong>1,000P</strong> 적립금이 지급되었습니다!
+                  🎉 신규 가입 축하 <strong>${userPoints.toLocaleString()}P</strong> 적립금이 지급되었습니다!
+                </div>`
+              : !isNewUser && vipEligible
+              ? `<div style="background: #FDF8F0; border: 1px solid #E5C89B; border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #7A5222; text-align: center; line-height: 1.5;">
+                  👑 누적 <strong>${(purchaseCount || 10).toLocaleString()}회</strong> 구매 달성!<br><strong>우수고객감사 특별 혜택</strong> 대상자로 지정되셨습니다.
                 </div>`
               : userPoints > 0 && userGrade !== "8"
               ? `<div style="background: #FDF8F0; border: 1px solid #F5E6D0; border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #7A5222; text-align: center;">
@@ -98,11 +109,19 @@ function renderLoginSuccessHtml(options: {
           try {
             document.cookie = "session_active=1; path=/";
             document.cookie = "oauth_redirect=; path=/; max-age=0";
+            if ("${userGrade}" !== "7") {
+              document.cookie = "bandwalk_entry=; path=/; max-age=0";
+              sessionStorage.removeItem("bandwalkRedirect");
+              sessionStorage.removeItem("specialEntry");
+            }
             localStorage.setItem("isLoggedIn", "true");
             localStorage.setItem("customerId", "${userId}");
             localStorage.setItem("customerGrade", "${userGrade}");
             localStorage.setItem("loginType", "${provider}");
             localStorage.setItem("lastActivity", Date.now().toString());
+            if ("${vipEligible ? "1" : "0"}" === "1") {
+              sessionStorage.setItem("forcePromoPopup", "vip");
+            }
           } catch (e) {
             console.error("Storage error:", e);
           }
@@ -331,7 +350,7 @@ export async function GET(request: NextRequest) {
       await connection.beginTransaction();
 
       const [existingRows]: any = await connection.execute(
-        "SELECT id, name, mobile, email, point, grade FROM customers WHERE mobile = ?",
+        "SELECT id, name, mobile, email, point, grade, purchase_count, last_vip_reward FROM customers WHERE mobile = ?",
         [mobile]
       );
 
@@ -340,6 +359,9 @@ export async function GET(request: NextRequest) {
       let userGrade: string = "9";
       let userPoints: number = 0;
       let isNewUser: boolean = false;
+      let bandwalkBlocked: boolean = false;
+      let vipEligible: boolean = false;
+      let purchaseCount: number = 0;
 
       if (existingRows && existingRows.length > 0) {
         // --- EXISTING CUSTOMER: LOGIN ---
@@ -347,6 +369,14 @@ export async function GET(request: NextRequest) {
         userId = existing.id;
         userName = existing.name || name;
         userGrade = String(existing.grade || "9");
+        purchaseCount = Number(existing.purchase_count) || 0;
+        const lastVipReward = Number(existing.last_vip_reward) === 1;
+        vipEligible =
+          userGrade !== "7" &&
+          userGrade !== "8" &&
+          purchaseCount > 0 &&
+          purchaseCount % 10 === 0 &&
+          !lastVipReward;
 
         // Update login timestamp & fill name/email if empty
         await connection.execute(
@@ -380,7 +410,9 @@ export async function GET(request: NextRequest) {
         const randomPlainPassword = Math.random().toString(36).slice(-10) + "!A1";
         const encryptedPassword = bf.base64Encode(bf.encrypt(randomPlainPassword));
 
-        const initialGrade = isBandwalk ? "7" : "9";
+        const quitStatus = await getQuitBlockStatus(connection, mobile);
+        bandwalkBlocked = isBandwalk && quitStatus.blockedForFirstPurchase;
+        const initialGrade = isBandwalk && !bandwalkBlocked ? "7" : "9";
         userGrade = initialGrade;
 
         const [insertResult]: any = await connection.execute(
@@ -390,29 +422,19 @@ export async function GET(request: NextRequest) {
         );
         userId = insertResult.insertId;
 
-        // 올바른걷기 회원(grade 7)은 눈물의 세일로 웰컴 포인트 지급 제외
-        let givePoints = !isBandwalk;
+        // 갱년기학교(grade 7) 및 탈퇴 이력 차단 회원은 웰컴 포인트 지급 제외
+        const givePoints = !isBandwalk && !quitStatus.blockedForSignup;
         if (givePoints) {
-          // Check if user exists in quit table
-          const quitStatus = await getQuitBlockStatus(connection, mobile);
-          if (quitStatus.blockedForSignup) {
-            givePoints = false;
-          }
-
-          if (givePoints) {
-            await connection.execute(
-              `INSERT INTO points (customer_id, order_id, point_amount, expired_at)
-               VALUES (?, 0, 1000, DATE_ADD(NOW(), INTERVAL 1 MONTH))`,
-              [userId]
-            );
-            await connection.execute("UPDATE customers SET point = 1000 WHERE id = ?", [userId]);
-            userPoints = 1000;
-            // Preserve quit record when user previously placed orders (blocks repeat first-purchase gifts)
-            if (quitStatus.hasRow && !quitStatus.hadOrder) {
-              await connection.execute("DELETE FROM quit WHERE mobile = ?", [mobile]);
-            }
-          } else {
-            userPoints = 0;
+          await connection.execute(
+            `INSERT INTO points (customer_id, order_id, point_amount, expired_at)
+             VALUES (?, 0, 3000, DATE_ADD(NOW(), INTERVAL 1 MONTH))`,
+            [userId]
+          );
+          await connection.execute("UPDATE customers SET point = 3000 WHERE id = ?", [userId]);
+          userPoints = 3000;
+          // Preserve quit record when user previously placed orders (blocks repeat first-purchase gifts)
+          if (quitStatus.hasRow && !quitStatus.hadOrder) {
+            await connection.execute("DELETE FROM quit WHERE mobile = ?", [mobile]);
           }
         } else {
           userPoints = 0;
@@ -438,6 +460,9 @@ export async function GET(request: NextRequest) {
         isNewUser,
         redirectTarget,
         provider: isKakao ? "kakao" : "naver",
+        bandwalkBlocked,
+        vipEligible,
+        purchaseCount,
       });
     } catch (dbErr: any) {
       await connection.rollback();

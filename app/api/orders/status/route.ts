@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import pool from '../../../../lib/db';
 import { sendSubscriptionCancelEmail, sendOrderCancelEmail, sendReturnEmail } from '@/lib/email';
 import { sendOrderCancelNotification, sendReturnAlimtalk } from '@/lib/alimtalk';
+import { recordDeliveryCompletedForCustomer, revertOrderPurchaseAndVipOnCancel } from '@/lib/firstPurchaseServer';
 
 export async function PATCH(req: Request) {
   try {
@@ -14,7 +15,7 @@ export async function PATCH(req: Request) {
         // If status is changed to 3 (Cancel Complete) or 8 (Return Complete)
         if (status === 3 || status === 8) {
           const [orderRecs]: any = await connection.execute(
-            `SELECT o.order_number, o.order_name, o.total_price, o.customer_id, o.status as old_status, o.used_point, o.point_recnum, o.created_at, o.payment_method,
+            `SELECT o.order_number, o.order_name, o.total_price, o.customer_id, o.status as old_status, o.used_point, o.point_recnum, o.is_vip_reward, o.created_at, o.payment_method,
                     c.name as customer_name, c.email as customer_email, c.mobile as customer_mobile
              FROM orders o 
              LEFT JOIN customers c ON o.customer_id = c.id 
@@ -71,6 +72,12 @@ export async function PATCH(req: Request) {
             );
             const totalPoints = pointSumRow[0]?.total || 0;
             await connection.execute(`UPDATE customers SET point = ? WHERE id = ?`, [totalPoints, customerId]);
+
+            await revertOrderPurchaseAndVipOnCancel(connection, {
+              customerId,
+              oldStatus,
+              isVipReward: orderRecord.is_vip_reward,
+            });
 
             // Send cancellation / return notifications
             if (status === 3) {
@@ -192,13 +199,10 @@ export async function PATCH(req: Request) {
               };
 
               const customerId = parseBuffer(orderRecord.customer_id);
-              const customerGrade = String(parseBuffer(orderRecord.customer_grade) || '');
+              const { customerGrade } = customerId
+                ? await recordDeliveryCompletedForCustomer(connection, customerId)
+                : { customerGrade: String(parseBuffer(orderRecord.customer_grade) || '') };
               const rewardAmount = customerGrade === '7' ? 0 : (Number(parseBuffer(orderRecord.reward_point)) || 0);
-
-              // 올바른걷기밴드 회원(grade 7)이 배송완료되면 1회성 혜택 소진 처리 -> 일반회원(grade 9)으로 전환
-              if (customerId && customerGrade === '7') {
-                await connection.execute('UPDATE customers SET grade = 9 WHERE id = ?', [customerId]);
-              }
 
               if (customerId && rewardAmount > 0) {
                 // Check if already awarded

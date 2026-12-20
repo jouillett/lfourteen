@@ -10,6 +10,7 @@ import { getPromoTierByPriceId } from "@/lib/rewardTiers";
 import { getBandSpecialTierByPriceId, SPECIAL_BAND_PATH } from "@/lib/specialBand";
 import BandPriceCompareBanner from "./BandPriceCompareBanner";
 import BandOptionDiscountPreview from "./BandOptionDiscountPreview";
+import PromoBenefitPopup, { PromoRewardType } from "./PromoBenefitPopup";
 
 export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0, initialQnaCount = 0, topReviews = [], productId = 1 }: { initialReviewCount?: number, averageRating?: number, initialQnaCount?: number, topReviews?: any[], productId?: number }) {
   const productConfigs = {
@@ -63,6 +64,8 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
   const [reviewCount, setReviewCount] = useState<number>(initialReviewCount);
   const [selectedPriceId, setSelectedPriceId] = useState<string>(initialValue);
   const [firstPurchaseEligible, setFirstPurchaseEligible] = useState<boolean | null>(null);
+  const [rewardType, setRewardType] = useState<PromoRewardType>(null);
+  const [purchaseCount, setPurchaseCount] = useState<number>(0);
   const [qnaCount, setQnaCount] = useState<number>(initialQnaCount);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -72,6 +75,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
   const [nameSubmitting, setNameSubmitting] = useState(false);
   const [showDeliveryPopup, setShowDeliveryPopup] = useState(false);
   const [showPolicyPopup, setShowPolicyPopup] = useState(false);
+  const [cartToast, setCartToast] = useState(false);
   const nameResolverRef = React.useRef<((name: string | null) => void) | null>(null);
 
   const promptName = (): Promise<string | null> => {
@@ -113,7 +117,10 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
           executeAddToCart(pricedId, true);
         }
       } else if (data.success) {
-        window.location.href = "/cart";
+        window.dispatchEvent(new Event("cartUpdated"));
+        document.getElementById("m-close-purchase")?.click();
+        setCartToast(true);
+        setTimeout(() => setCartToast(false), 2800);
       } else {
         alert("장바구니 담기에 실패했습니다.");
       }
@@ -275,6 +282,12 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
               if (typeof data.firstPurchaseEligible === "boolean") {
                 setFirstPurchaseEligible(data.firstPurchaseEligible);
               }
+              if (data.rewardType) {
+                setRewardType(data.rewardType);
+              }
+              if (typeof data.purchaseCount === "number") {
+                setPurchaseCount(data.purchaseCount);
+              }
             }
           } catch (err) {
             console.error("Error checking order status:", err);
@@ -410,7 +423,11 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
                 {productId === 7 ? (
                   <BandPriceCompareBanner />
                 ) : (
-                  <OfficialBenefitBanner onSubscribeClick={handleSubscribeClick} />
+                  <OfficialBenefitBanner
+                    onSubscribeClick={handleSubscribeClick}
+                    rewardType={rewardType}
+                    purchaseCount={purchaseCount}
+                  />
                 )}
               </div>
               <div className="prose prose-on-surface max-w-none font-body-md text-body-md text-on-surface-variant space-y-sm">
@@ -518,13 +535,36 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
 
       <Footer />
 
+      {cartToast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[10001] w-[calc(100%-32px)] max-w-[360px] rounded-xl bg-[#2B231D] text-white px-4 py-3 shadow-xl border border-white/10 flex items-center gap-2.5 text-[13px] font-medium pointer-events-none animate-fade-in">
+          <span className="material-symbols-outlined text-[19px] text-[#FFE0A3] shrink-0">shopping_bag</span>
+          <span>장바구니에 담았습니다. 상단 장바구니를 눌러 확인하세요.</span>
+        </div>
+      )}
+
+      <PromoBenefitPopup
+        productId={productId}
+        rewardType={rewardType}
+        firstPurchaseEligible={firstPurchaseEligible}
+        purchaseCount={purchaseCount}
+        isLoggedIn={isLoggedIn}
+        onSelectBenefitAction={() => {
+          document.getElementById("m-open-purchase")?.click();
+        }}
+        onSubscribeClick={handleSubscribeClick}
+      />
+
       {/* Fixed Bottom Bar (구매하기 버튼: 하단 퀵네비게이션 58px 바로 위에 배치) */}
       <div className="fixed bottom-[58px] left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline-variant/30 px-md py-2.5 flex justify-center items-center shadow-xs">
         <button
           id="m-open-purchase"
           className="w-full max-w-[400px] bg-primary text-on-primary font-label-md text-label-md py-sm rounded-lg hover:opacity-90 active:scale-98 transition-all duration-200 shadow-sm flex items-center justify-center gap-xs font-bold"
         >
-          {productId === 7 ? "구매하기 · 갱년기학교 최대 23% 특가" : "구매하기 · 첫구매/정기 최대 30,000P"}
+          {productId === 7
+            ? "구매하기 · 갱년기학교 최대 23% 특가"
+            : rewardType === "vip_thank_you"
+            ? "구매하기 · 우수고객감사 최대 30,000P"
+            : "구매하기 · 첫구매/정기 최대 30,000P"}
         </button>
       </div>
 
@@ -576,6 +616,7 @@ export default function MobileHome({ initialReviewCount = 0, averageRating = 5.0
             <OptionBenefitPreview
               selectedPriceId={selectedPriceId}
               firstPurchaseEligible={firstPurchaseEligible}
+              rewardType={rewardType}
             />
           )}
 

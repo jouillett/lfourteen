@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '../../../../lib/db';
 import { RowDataPacket } from '@/lib/db';
+import { revertOrderPurchaseAndVipOnCancel } from '@/lib/firstPurchaseServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     const connection = await pool.getConnection();
     try {
       const [orderRows]: any = await connection.execute(
-        'SELECT o.id, o.status, o.used_point, o.customer_id, c.grade FROM orders o LEFT JOIN customers c ON o.customer_id = c.id WHERE o.order_number = ? LIMIT 1',
+        'SELECT o.id, o.status, o.used_point, o.is_vip_reward, o.customer_id, c.grade FROM orders o LEFT JOIN customers c ON o.customer_id = c.id WHERE o.order_number = ? LIMIT 1',
         [orderNum]
       );
 
@@ -80,7 +81,12 @@ export async function POST(req: Request) {
             [order.id]
           );
           
-          // 포인트 환불 처리
+          // 포인트 환불 처리 & VIP 혜택 복원
+          await revertOrderPurchaseAndVipOnCancel(connection, {
+            customerId: order.customer_id,
+            oldStatus: Number(order.status),
+            isVipReward: order.is_vip_reward,
+          });
           if (String(order.grade) !== "8") {
             if (order.used_point > 0 && order.customer_id) {
               console.log(`[toss-webhook] Refunding ${order.used_point} points for cancelled order ${order.id}`);

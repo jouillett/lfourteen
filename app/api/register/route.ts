@@ -28,7 +28,9 @@ export async function POST(req: Request) {
         cookieHasBandwalk ||
         (typeof redirect === 'string' && isSpecialBandString(redirect));
 
-      const initialGrade = isBandwalk ? 7 : 9;
+      const quitStatus = await getQuitBlockStatus(connection, mobile);
+      const bandwalkBlockedByQuit = isBandwalk && quitStatus.blockedForFirstPurchase;
+      const initialGrade = isBandwalk && !bandwalkBlockedByQuit ? 7 : 9;
 
       const customerQuery = `
         INSERT INTO customers (mobile, password, name, grade, point)
@@ -42,29 +44,28 @@ export async function POST(req: Request) {
       ]);
       const customerId = customerResult.insertId;
 
-      // 올바른걷기 회원은 웰컴 포인트 지급 대상 제외
-      let givePoints = !isBandwalk;
+      // 갱년기학교(grade 7) 및 탈퇴 이력 차단 회원은 웰컴 포인트 지급 제외
+      const givePoints = !isBandwalk && !quitStatus.blockedForSignup;
       if (givePoints) {
-        // Check if user exists in quit table
-        const quitStatus = await getQuitBlockStatus(connection, mobile);
-        if (quitStatus.blockedForSignup) {
-          givePoints = false;
-        }
+        const pointsQuery = `
+          INSERT INTO points (customer_id, order_id, point_amount, expired_at)
+          VALUES (?, 0, 3000, DATE_ADD(NOW(), INTERVAL 1 MONTH))
+        `;
+        await connection.execute(pointsQuery, [customerId]);
+        await connection.execute('UPDATE customers SET point = 3000 WHERE id = ?', [customerId]);
 
-        if (givePoints) {
-          const pointsQuery = `
-            INSERT INTO points (customer_id, order_id, point_amount, expired_at)
-            VALUES (?, 0, 1000, DATE_ADD(NOW(), INTERVAL 1 MONTH))
-          `;
-          await connection.execute(pointsQuery, [customerId]);
-          await connection.execute('UPDATE customers SET point = 1000 WHERE id = ?', [customerId]);
-
-          // Preserve quit record when user previously placed orders (blocks repeat first-purchase gifts)
-          if (quitStatus.hasRow && !quitStatus.hadOrder) {
-            await connection.execute('DELETE FROM quit WHERE mobile = ?', [mobile]);
-          }
+        // Preserve quit record when user previously placed orders (blocks repeat first-purchase gifts)
+        if (quitStatus.hasRow && !quitStatus.hadOrder) {
+          await connection.execute('DELETE FROM quit WHERE mobile = ?', [mobile]);
         }
       }
+
+      const finalRedirect =
+        initialGrade === 7
+          ? SPECIAL_BAND_PATH
+          : isSpecialBandString(redirect)
+          ? '/'
+          : redirect || '/';
 
       await connection.commit();
       return NextResponse.json({
@@ -72,7 +73,8 @@ export async function POST(req: Request) {
         message: 'Customer registered successfully',
         userId: customerId,
         grade: initialGrade,
-        redirect: initialGrade === 7 ? SPECIAL_BAND_PATH : (redirect || '/')
+        bandwalkBlocked: bandwalkBlockedByQuit,
+        redirect: finalRedirect
       });
     } catch (err) {
       await connection.rollback();

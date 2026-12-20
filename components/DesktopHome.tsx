@@ -10,6 +10,7 @@ import { getPromoTierByPriceId } from "@/lib/rewardTiers";
 import { getBandSpecialTierByPriceId, SPECIAL_BAND_PATH } from "@/lib/specialBand";
 import BandPriceCompareBanner from "./BandPriceCompareBanner";
 import BandOptionDiscountPreview from "./BandOptionDiscountPreview";
+import PromoBenefitPopup, { PromoRewardType } from "./PromoBenefitPopup";
 
 export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.0, initialQnaCount = 0, topReviews = [], productId = 1 }: { initialReviewCount?: number, averageRating?: number, initialQnaCount?: number, topReviews?: any[], productId?: number }) {
   const productConfigs = {
@@ -63,6 +64,8 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
   const [totalAmount, setTotalAmount] = useState(prices[initialValue]);
   const [selectedPriceId, setSelectedPriceId] = useState<string>(initialValue);
   const [firstPurchaseEligible, setFirstPurchaseEligible] = useState<boolean | null>(null);
+  const [rewardType, setRewardType] = useState<PromoRewardType>(null);
+  const [purchaseCount, setPurchaseCount] = useState<number>(0);
   const [reviewCount, setReviewCount] = useState<number>(initialReviewCount);
   const [qnaCount, setQnaCount] = useState<number>(initialQnaCount);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -73,6 +76,7 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
   const [nameSubmitting, setNameSubmitting] = useState(false);
   const [showDeliveryPopup, setShowDeliveryPopup] = useState(false);
   const [showPolicyPopup, setShowPolicyPopup] = useState(false);
+  const [cartToast, setCartToast] = useState(false);
   const nameResolverRef = React.useRef<((name: string | null) => void) | null>(null);
 
 
@@ -104,7 +108,9 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
           executeAddToCart(pricedId, true);
         }
       } else if (data.success) {
-        window.location.href = "/cart";
+        window.dispatchEvent(new Event("cartUpdated"));
+        setCartToast(true);
+        setTimeout(() => setCartToast(false), 2800);
       } else {
         alert("장바구니 담기에 실패했습니다.");
       }
@@ -289,6 +295,12 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
               if (typeof data.firstPurchaseEligible === "boolean") {
                 setFirstPurchaseEligible(data.firstPurchaseEligible);
               }
+              if (data.rewardType) {
+                setRewardType(data.rewardType);
+              }
+              if (typeof data.purchaseCount === "number") {
+                setPurchaseCount(data.purchaseCount);
+              }
             }
           } catch (err) {
             console.error("Error checking order status:", err);
@@ -375,7 +387,11 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
               {productId === 7 ? (
                 <BandPriceCompareBanner />
               ) : (
-                <OfficialBenefitBanner onSubscribeClick={handleSubscribeClick} />
+                <OfficialBenefitBanner
+                  onSubscribeClick={handleSubscribeClick}
+                  rewardType={rewardType}
+                  purchaseCount={purchaseCount}
+                />
               )}
               <div className="flex flex-col items-center">
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%", minHeight: "716px"}} src="https://capofcom.mycafe24.com/l14_coordy/product/5383834b5b3bfe2017b727548b002180.jpg" alt=""/>
@@ -538,6 +554,7 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
                   <OptionBenefitPreview
                     selectedPriceId={selectedPriceId}
                     firstPurchaseEligible={firstPurchaseEligible}
+                    rewardType={rewardType}
                   />
                 )}
                 <div className="h-px bg-outline-variant w-full"></div>
@@ -572,6 +589,27 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
       </main>
       
       <Footer />
+
+      {cartToast && (
+        <div className="fixed top-20 right-6 z-[9998] rounded-xl bg-[#2B231D] text-white px-4 py-3 shadow-xl border border-white/10 flex items-center gap-2.5 text-sm font-medium pointer-events-none animate-fade-in">
+          <span className="material-symbols-outlined text-[20px] text-[#FFE0A3]">shopping_bag</span>
+          <span>장바구니에 담았습니다. 상단 장바구니를 클릭해 확인하세요.</span>
+        </div>
+      )}
+
+      <PromoBenefitPopup
+        productId={productId}
+        rewardType={rewardType}
+        firstPurchaseEligible={firstPurchaseEligible}
+        purchaseCount={purchaseCount}
+        isLoggedIn={isLoggedIn}
+        onSelectBenefitAction={() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          const selectEl = document.getElementById("pricing-options") as HTMLSelectElement | null;
+          selectEl?.focus();
+        }}
+        onSubscribeClick={handleSubscribeClick}
+      />
 
       {/* Name Input Modal */}
       {showNameModal && (

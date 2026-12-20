@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
-import { SPECIAL_BAND_PATH } from "@/lib/specialBand";
+import { isSpecialBandString, SPECIAL_BAND_NAME, SPECIAL_BAND_PATH } from "@/lib/specialBand";
 
 export default function PasswordPage() {
   const [newPassword, setNewPassword] = useState("");
@@ -95,8 +95,19 @@ export default function PasswordPage() {
             localStorage.setItem("loginType", "phone");
             localStorage.setItem("lastActivity", Date.now().toString());
 
-            alert("회원가입이 완료되었습니다.");
-            const destination = userGrade === "7" ? SPECIAL_BAND_PATH : (targetRedirect || "/");
+            if (userGrade !== "7") {
+              document.cookie = "bandwalk_entry=; path=/; max-age=0";
+              sessionStorage.removeItem("bandwalkRedirect");
+              sessionStorage.removeItem("specialEntry");
+            }
+
+            if (data.bandwalkBlocked) {
+              alert(`회원가입이 완료되었습니다.\n(기존 구매·탈퇴 이력이 있어 ${SPECIAL_BAND_NAME} 첫 구매 특가 대상에서 제외되어 일반 회원으로 가입되었습니다.)`);
+            } else {
+              alert("회원가입이 완료되었습니다.");
+            }
+            const fallbackRedirect = isSpecialBandString(targetRedirect) ? "/" : (targetRedirect || "/");
+            const destination = userGrade === "7" ? SPECIAL_BAND_PATH : (data.redirect || fallbackRedirect);
             window.location.href = destination;
             return;
           }

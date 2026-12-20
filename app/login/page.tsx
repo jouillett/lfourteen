@@ -69,6 +69,9 @@ export default function LoginPage() {
         }
         localStorage.setItem("loginType", "phone");
         localStorage.setItem("lastActivity", Date.now().toString());
+        if (data.vipEligible) {
+          sessionStorage.setItem("forcePromoPopup", "vip");
+        }
         const params = new URLSearchParams(window.location.search);
         let redirect = params.get("redirect") || redirectUrl;
         if (!redirect || redirect === "/") {

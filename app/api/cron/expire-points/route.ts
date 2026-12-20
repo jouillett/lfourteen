@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import pool from '../../../../lib/db';
+import { recordDeliveryCompletedForCustomer } from '@/lib/firstPurchaseServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,12 +129,8 @@ export async function GET(req: Request) {
                 [order.id]
               );
 
-              // Check customer grade
-              const [custRows]: any = await connection.execute('SELECT grade FROM customers WHERE id = ?', [customerId]);
-              const customerGrade = custRows.length > 0 ? String(custRows[0].grade) : '';
-              if (customerGrade === '7') {
-                await connection.execute('UPDATE customers SET grade = 9 WHERE id = ?', [customerId]);
-              }
+              // Increment purchase_count, check 10x VIP milestone, and transition grade 7 -> 9
+              const { customerGrade } = await recordDeliveryCompletedForCustomer(connection, customerId);
               
               const pointAmount = customerGrade === '7' ? 0 : (Number(order.reward_point) || 0);
               if (pointAmount > 0) {

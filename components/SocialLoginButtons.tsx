@@ -124,7 +124,7 @@ export default function SocialLoginButtons({
               1초 간편가입 회원 전용 혜택!
             </span>
             <span className="text-[12px] text-[#7A6956] mt-0.5">
-              가입 즉시 현금처럼 쓰는 <strong className="text-[#B36B00]">1,000P</strong> 적립금 지급
+              가입 즉시 바로 쓰는 <strong className="text-[#B36B00]">3,000P</strong> 웰컴 포인트 지급
             </span>
           </div>
           <div className="shrink-0 w-10 h-10 rounded-full bg-[#E5D7C3] flex items-center justify-center text-[#B36B00]">

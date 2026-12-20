@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import pool from '../../../lib/db';
 import { sendShippingEmail, sendReturnEmail, sendExchangeEmail } from '../../../lib/email';
 import { sendShipmentAlimtalk, sendReturnAlimtalk } from '../../../lib/alimtalk';
+import { recordDeliveryCompletedForCustomer, revertOrderPurchaseAndVipOnCancel } from '@/lib/firstPurchaseServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
         }
 
         // Check if we are changing to 3 or 8 from a different status, or changing to 2
-        const [currRows]: any = await connection.execute('SELECT status, payment_key, total_price, customer_id, used_point, reward_point, refund_bank, refund_account, refund_holder, point_recnum FROM orders WHERE id = ?', [id]);
+        const [currRows]: any = await connection.execute('SELECT status, payment_key, total_price, customer_id, used_point, reward_point, is_vip_reward, refund_bank, refund_account, refund_holder, point_recnum FROM orders WHERE id = ?', [id]);
         if (currRows.length === 0) return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
         
         const currentOrder = currRows[0];
@@ -196,6 +197,13 @@ export async function GET(req: Request) {
                   }
                 }
               }
+              // Revert purchase_count (if previously delivered) and restore VIP eligibility (if cancelled before delivery)
+              await revertOrderPurchaseAndVipOnCancel(connection, {
+                customerId,
+                oldStatus,
+                isVipReward: currentOrder.is_vip_reward,
+              });
+
               await connection.commit();
             } catch (err) {
               await connection.rollback();
@@ -214,14 +222,7 @@ export async function GET(req: Request) {
           const customerId = parseBuffer(currentOrder.customer_id);
 
           if (customerId) {
-            // Check customer grade
-            const [custRows]: any = await connection.execute('SELECT grade FROM customers WHERE id = ?', [customerId]);
-            const customerGrade = custRows.length > 0 ? String(custRows[0].grade) : '';
-
-            // 올바른걷기밴드 회원(grade 7)이 배송완료되면 1회 혜택 소진 처리 -> 일반회원(grade 9)으로 전환
-            if (customerGrade === '7') {
-              await connection.execute('UPDATE customers SET grade = 9 WHERE id = ?', [customerId]);
-            }
+            const { customerGrade } = await recordDeliveryCompletedForCustomer(connection, customerId);
 
             const rewardAmount = customerGrade === '7' ? 0 : (Number(parseBuffer(currentOrder.reward_point)) || 0);
             
@@ -255,7 +256,14 @@ export async function GET(req: Request) {
                   await connection.execute('UPDATE orders SET point_recnum = ? WHERE id = ?', [pointId, id]);
                 }
                 
-                await connection.commit();
+                // Revert purchase_count (if previously delivered) and restore VIP eligibility (if cancelled before delivery)
+              await revertOrderPurchaseAndVipOnCancel(connection, {
+                customerId,
+                oldStatus,
+                isVipReward: currentOrder.is_vip_reward,
+              });
+
+              await connection.commit();
               } catch (err) {
                 await connection.rollback();
                 console.error('Failed to reward points during status update:', err);

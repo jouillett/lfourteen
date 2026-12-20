@@ -578,8 +578,13 @@ function OrderDetailContent() {
                   </div>
                   {Number(order.reward_point) > 0 && Number(order.status) !== 3 && Number(order.status) !== 8 && (
                     <div className="flex justify-between items-center pt-1 text-[13px]">
-                      <span className="text-[#8A4B08] font-medium">
-                        {Number(order.status) === 2 ? "적립 완료 포인트" : "적립 예정 포인트 (배송완료 시)"}
+                      <span className="text-[#8A4B08] font-medium inline-flex items-center gap-1.5">
+                        {Number(order.is_vip_reward) === 1 && (
+                          <span className="inline-flex items-center rounded bg-[#8A4B08] px-1.5 py-0.5 text-[11px] font-bold text-white">
+                            우수고객감사
+                          </span>
+                        )}
+                        <span>{Number(order.status) === 2 ? "적립 완료 포인트" : "적립 예정 포인트 (배송완료 시)"}</span>
                       </span>
                       <span className="font-bold text-[#8A4B08]">
                         +{Number(order.reward_point).toLocaleString()}P

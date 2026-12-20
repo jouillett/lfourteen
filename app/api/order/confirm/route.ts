@@ -189,17 +189,21 @@ export async function POST(req: Request) {
     const isPendingPayment = (paymentMethod === '가상계좌' || paymentMethod === '계좌이체') && payment.status === 'WAITING_FOR_DEPOSIT';
     const initialStatus = isPendingPayment ? 99 : 0;
 
-    // First purchase (no prior orders & not blocked by quit table): fixed tier gift (5k/10k/20k/30k)
+    // First purchase OR 10x VIP milestone (eligible): fixed tier gift (5k/10k/20k/30k)
     // Subsequent orders: 1% of paid amount (0 for grade 7 and grade 8)
     let rewardPoint = 0;
     let isFirstPurchaseReward = false;
+    let isVipReward = 0;
+    let rewardType: 'first_purchase' | 'vip_thank_you' | 'regular' = 'regular';
     if (customerId && Number(amount) > 0) {
       const eligibility = await checkFirstPurchaseEligibility(connection, customerId, {
         includePendingVirtualAccount: true,
       });
+      rewardType = eligibility.rewardType;
       if (eligibility.eligible) {
         rewardPoint = calculateFirstPurchaseRewardPoints(itemsToInsert, Number(amount));
-        isFirstPurchaseReward = rewardPoint > 0;
+        isFirstPurchaseReward = eligibility.isFirstPurchase && rewardPoint > 0;
+        isVipReward = eligibility.isVipEligible ? 1 : 0;
       } else if (eligibility.grade && eligibility.grade !== '8' && eligibility.grade !== '7') {
         rewardPoint = Math.round(Number(amount) * 0.01);
       }
@@ -207,11 +211,11 @@ export async function POST(req: Request) {
 
     const channelSource = normalizeOrderSource(orderInfo?.channelSource);
 
-    console.log('[confirm] Inserting order... paymentMethod:', paymentMethod, 'initialStatus:', initialStatus, 'rewardPoint:', rewardPoint, 'source:', channelSource);
+    console.log('[confirm] Inserting order... paymentMethod:', paymentMethod, 'initialStatus:', initialStatus, 'rewardPoint:', rewardPoint, 'isVipReward:', isVipReward, 'source:', channelSource);
     const [orderResult]: any = await connection.execute(
-      `INSERT INTO orders (order_number, order_name, customer_id, memo, total_price, used_point, reward_point, payment_key, payment_method, status,
+      `INSERT INTO orders (order_number, order_name, customer_id, memo, total_price, used_point, reward_point, is_vip_reward, payment_key, payment_method, status,
         receiver_name, receiver_mobile, receiver_phone, receiver_address, delivery_message, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNum,
         orderName,
@@ -220,6 +224,7 @@ export async function POST(req: Request) {
         Number(amount),
         Number(orderInfo?.pointUsed) || 0,
         rewardPoint,
+        isVipReward,
         paymentKey,
         paymentMethod,
         initialStatus,
@@ -233,6 +238,11 @@ export async function POST(req: Request) {
     );
     const insertedOrderId = orderResult.insertId;
     console.log('[confirm] Order inserted, id:', insertedOrderId);
+
+    // Lock VIP milestone once used by this order so it cannot be claimed twice before delivery completes
+    if (isVipReward === 1 && customerId) {
+      await connection.execute('UPDATE customers SET last_vip_reward = 1 WHERE id = ?', [customerId]);
+    }
 
     // Stats are now dynamically calculated
 
@@ -277,7 +287,14 @@ export async function POST(req: Request) {
 
     await connection.commit();
     console.log('[confirm] All done successfully!');
-    return NextResponse.json({ success: true, payment, rewardPoint, isFirstPurchaseReward });
+    return NextResponse.json({
+      success: true,
+      payment,
+      rewardPoint,
+      isFirstPurchaseReward,
+      isVipReward: isVipReward === 1,
+      rewardType,
+    });
 
   } catch (error: any) {
     if (connection) {

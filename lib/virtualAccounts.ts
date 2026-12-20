@@ -1,4 +1,5 @@
 import pool from './db';
+import { revertOrderPurchaseAndVipOnCancel } from './firstPurchaseServer';
 
 export interface VirtualAccountCheckResult {
   success: true;
@@ -18,7 +19,7 @@ export async function runVirtualAccountCheck(): Promise<VirtualAccountCheckResul
   try {
     // Status 99인 주문 모두 조회
     const [pendingOrders]: any = await connection.execute(
-      `SELECT o.id, o.order_number, o.payment_key, o.payment_method, o.customer_id, o.used_point, o.created_at, c.grade 
+      `SELECT o.id, o.order_number, o.payment_key, o.payment_method, o.customer_id, o.used_point, o.is_vip_reward, o.created_at, c.grade 
        FROM orders o LEFT JOIN customers c ON o.customer_id = c.id WHERE o.status = 99 ORDER BY o.created_at ASC`
     );
 
@@ -64,6 +65,11 @@ export async function runVirtualAccountCheck(): Promise<VirtualAccountCheckResul
             'UPDATE orders SET status = 3 WHERE id = ?',
             [order.id]
           );
+          await revertOrderPurchaseAndVipOnCancel(connection, {
+            customerId: order.customer_id,
+            oldStatus: 99,
+            isVipReward: order.is_vip_reward,
+          });
           expiredCount++;
           console.log(`[check-virtual-accounts] Order ${order.id}: 99 → 3 (취소/만료). Toss status: ${payment.status}`);
 

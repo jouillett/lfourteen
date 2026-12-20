@@ -50,6 +50,7 @@ export default function DesktopOrder() {
   const [memoCustom, setMemoCustom] = useState("");
   const [userGrade, setUserGrade] = useState<string | null>(null);
   const [firstPurchaseEligible, setFirstPurchaseEligible] = useState<boolean | null>(null);
+  const [rewardType, setRewardType] = useState<"first_purchase" | "vip_thank_you" | "regular" | null>(null);
   const [originalProfileAddress, setOriginalProfileAddress] = useState<any>(null);
   const [hasAddressHistory, setHasAddressHistory] = useState<boolean>(true);
 
@@ -184,6 +185,9 @@ export default function DesktopOrder() {
         .then(data => {
           if (data.success && typeof data.firstPurchaseEligible === "boolean") {
             setFirstPurchaseEligible(data.firstPurchaseEligible);
+          }
+          if (data.success && data.rewardType) {
+            setRewardType(data.rewardType);
           }
         })
         .catch(() => {});
@@ -665,7 +669,11 @@ export default function DesktopOrder() {
               {expectedRewardPoint > 0 && (
                 <div className="rounded-lg bg-[#FAF4EA] border border-[#E5D8C3] px-3 py-2 flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#504530]">
-                    {firstPurchaseEligible ? "🎁 첫 구매 선물 (배송완료 시)" : "✨ 재구매 적립 1% (배송완료 시)"}
+                    {rewardType === "vip_thank_you"
+                      ? "👑 우수고객감사 (배송완료 시)"
+                      : firstPurchaseEligible
+                      ? "🎁 첫 구매 선물 (배송완료 시)"
+                      : "✨ 재구매 적립 1% (배송완료 시)"}
                   </span>
                   <span className="font-bold text-[#8A4B08]">+{expectedRewardPoint.toLocaleString()}P</span>
                 </div>

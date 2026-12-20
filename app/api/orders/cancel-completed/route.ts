@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import pool from '../../../../lib/db';
 import { sendSubscriptionCancelEmail, sendOrderCancelEmail } from '@/lib/email';
 import { sendOrderCancelNotification } from '@/lib/alimtalk';
+import { revertOrderPurchaseAndVipOnCancel } from '@/lib/firstPurchaseServer';
 
 export async function POST(req: Request) {
   try {
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
 
     try {
       const [orderRecs]: any = await connection.execute(
-        `SELECT o.order_number, o.order_name, o.total_price, o.customer_id, o.status, o.used_point, o.payment_method,
+        `SELECT o.order_number, o.order_name, o.total_price, o.customer_id, o.status, o.used_point, o.is_vip_reward, o.payment_method,
                 c.grade as customer_grade, c.name as customer_name, c.email as customer_email, c.mobile as customer_mobile
          FROM orders o 
          LEFT JOIN customers c ON o.customer_id = c.id 
@@ -88,6 +89,12 @@ export async function POST(req: Request) {
         `UPDATE orders SET status = 3 WHERE id = ?`,
         [orderId]
       );
+
+      await revertOrderPurchaseAndVipOnCancel(connection, {
+        customerId,
+        oldStatus: orderStatus,
+        isVipReward: orderRecord.is_vip_reward,
+      });
 
       // 4. Send cancellation notification
       try {

@@ -14,6 +14,7 @@ export default function MobilePaymentSuccess() {
   const [virtualAccount, setVirtualAccount] = useState<any>(null);
   const [visible, setVisible] = useState(false);
   const [isFirstPurchaseReward, setIsFirstPurchaseReward] = useState<boolean>(false);
+  const [isVipReward, setIsVipReward] = useState<boolean>(false);
   const fetchStarted = React.useRef(false);
 
   useEffect(() => {
@@ -118,6 +119,9 @@ export default function MobilePaymentSuccess() {
             if (typeof data.isFirstPurchaseReward === "boolean") {
               setIsFirstPurchaseReward(data.isFirstPurchaseReward);
             }
+            if (typeof data.isVipReward === "boolean") {
+              setIsVipReward(data.isVipReward);
+            }
             clearOrderSource();
           } else {
             console.error("[MobilePaymentSuccess] confirm failed:", data);
@@ -169,6 +173,9 @@ export default function MobilePaymentSuccess() {
             setPaymentMethod(o.payment_method || fallbackMethod);
             if (o.reward_point !== undefined && o.reward_point !== null) {
               setRewardPoint(Number(o.reward_point));
+            }
+            if (Number(o.is_vip_reward) === 1) {
+              setIsVipReward(true);
             }
           } else {
             setPaymentMethod(fallbackMethod);
@@ -273,14 +280,14 @@ export default function MobilePaymentSuccess() {
                 }}>
                   <span className="material-symbols-outlined" style={{fontSize: '18px'}}>volunteer_activism</span>
                   <span>배송이 완료되면</span>
-                  {isFirstPurchaseReward && (
+                  {(isVipReward || isFirstPurchaseReward) && (
                     <span style={{
                       display: 'inline-flex', alignItems: 'center',
                       backgroundColor: '#8A4B08', color: '#ffffff',
                       fontSize: '12px', fontWeight: 700,
                       padding: '2px 8px', borderRadius: '6px'
                     }}>
-                      첫구매 혜택
+                      {isVipReward ? "우수고객감사" : "첫구매 혜택"}
                     </span>
                   )}
                   <strong style={{fontWeight: 700}}>{earned.toLocaleString()}원(전체 포인트: {(totalPoints + earned).toLocaleString()}원)</strong>

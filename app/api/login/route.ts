@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     const connection = await pool.getConnection();
     try {
       const [userRows]: any = await connection.execute(
-        'SELECT id, password, name, point, grade FROM customers WHERE mobile = ?',
+        'SELECT id, password, name, point, grade, purchase_count, last_vip_reward FROM customers WHERE mobile = ?',
         [mobile]
       );
 
@@ -44,6 +44,15 @@ export async function POST(req: Request) {
       const userId = userRows[0].id;
       const userName = userRows[0].name;
       const grade = userRows[0].grade || null;
+      const gradeStr = grade !== null ? String(grade).trim() : '';
+      const purchaseCount = Number(userRows[0].purchase_count) || 0;
+      const lastVipReward = Number(userRows[0].last_vip_reward) === 1;
+      const vipEligible =
+        gradeStr !== '7' &&
+        gradeStr !== '8' &&
+        purchaseCount > 0 &&
+        purchaseCount % 10 === 0 &&
+        !lastVipReward;
 
       // Clean up expired points and sync total for this user
       await connection.execute('DELETE FROM points WHERE customer_id = ? AND expired_at < NOW()', [userId]);
@@ -56,7 +65,17 @@ export async function POST(req: Request) {
         await connection.execute('UPDATE customers SET point = ? WHERE id = ?', [syncedPoint, userId]);
       }
 
-      return NextResponse.json({ success: true, message: 'Login successful', userId, name: userName, point: syncedPoint, grade });
+      return NextResponse.json({
+        success: true,
+        message: 'Login successful',
+        userId,
+        name: userName,
+        point: syncedPoint,
+        grade,
+        purchaseCount,
+        lastVipReward,
+        vipEligible,
+      });
     } finally {
       connection.release();
     }

@@ -180,7 +180,7 @@ export default function CartPage() {
       <Header />
 
       {/* Main Content Canvas */}
-      <main className="flex-grow w-full max-w-7xl mx-auto px-md lg:px-lg py-xl">
+      <main className="flex-grow w-full max-w-7xl mx-auto px-md lg:px-lg pt-xl pb-48 lg:py-xl">
         <div className="flex flex-col lg:flex-row gap-xl w-full">
           
           {/* Left: Cart Items */}
@@ -374,8 +374,8 @@ export default function CartPage() {
         </div>
       </main>
 
-      {/* Mobile Sticky Checkout Summary */}
-      <div className="fixed bottom-0 left-0 w-full bg-surface-container-high border-t border-outline-variant p-md shadow-[0_-8px_30px_rgba(0,0,0,0.04)] z-40 lg:hidden transition-all duration-300">
+      {/* Mobile Sticky Checkout Summary (하단 퀵네비게이션 58px 바로 위에 배치) */}
+      <div className="fixed bottom-[58px] left-0 w-full bg-surface-container-high border-t border-outline-variant p-md shadow-[0_-8px_30px_rgba(0,0,0,0.04)] z-40 lg:hidden transition-all duration-300">
         <div className="max-w-[440px] md:max-w-full mx-auto w-full flex flex-col gap-sm">
           
           {/* COLLAPSED STATE (Mobile only) */}
