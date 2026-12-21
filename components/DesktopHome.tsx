@@ -11,6 +11,7 @@ import { getBandSpecialTierByPriceId, SPECIAL_BAND_PATH } from "@/lib/specialBan
 import BandPriceCompareBanner from "./BandPriceCompareBanner";
 import BandOptionDiscountPreview from "./BandOptionDiscountPreview";
 import PromoBenefitPopup, { PromoRewardType } from "./PromoBenefitPopup";
+import ProductQuickSummary from "./ProductQuickSummary";
 
 export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.0, initialQnaCount = 0, topReviews = [], productId = 1 }: { initialReviewCount?: number, averageRating?: number, initialQnaCount?: number, topReviews?: any[], productId?: number }) {
   const productConfigs = {
@@ -393,6 +394,7 @@ export default function DesktopHome({ initialReviewCount = 0, averageRating = 5.
                   purchaseCount={purchaseCount}
                 />
               )}
+              <ProductQuickSummary />
               <div className="flex flex-col items-center">
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%", minHeight: "716px"}} src="https://capofcom.mycafe24.com/l14_coordy/product/5383834b5b3bfe2017b727548b002180.jpg" alt=""/>
                 <img style={{margin:"0 auto", display: "block", maxWidth:"100%", minHeight: "626px"}} src="https://capofcom.mycafe24.com/l14_coordy/product/0bbd8661cf5e44d2940ad140fdd2aaa4.jpg" alt=""/>
