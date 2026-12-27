@@ -1,0 +1,14 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /manage
+Disallow: /ordered
+Disallow: /anorder
+Disallow: /confidential
+Disallow: /bandwalk
+Disallow: /mypage
+Disallow: /order
+Disallow: /cart
+Disallow: /payment
+
+Sitemap: https://lfourteen.life/sitemap.xml
